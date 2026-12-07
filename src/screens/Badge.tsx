@@ -3,6 +3,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import EmergexButton from "../components/EmergexButton";
+import StickerWriter from "../components/StickerWriter";
+import { nfcSupported } from "../lib/nfc";
 import { useProfile } from "../ProfileContext";
 import { badgeUrl } from "../lib/badgeLink";
 
@@ -15,6 +17,7 @@ export default function Badge() {
   const linkRef = useRef<HTMLInputElement>(null);
   const copiedTimer = useRef<number>(0);
   const [copied, setCopied] = useState(false);
+  const [writing, setWriting] = useState(false);
   // TODO(logic): the event name ("Career Fair 2026") is hardcoded below; take it from the event the user checked in to.
   const programShort = profile.program.split(",")[0].trim();
   const { share } = profile;
@@ -99,11 +102,27 @@ export default function Badge() {
 
       <div className="mt-2.5 empty:hidden"><EmergexButton /></div>
 
+      {/* Android (Chrome) only: write this badge to an NFC sticker. iPhone users get theirs written at the booth. */}
+      {nfcSupported() && (
+        <div className="mt-2.5">
+          {writing ? (
+            <StickerWriter url={url} name="" />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setWriting(true)}
+              className="w-full rounded-lg border border-line py-2.5 text-[0.6875rem] font-bold text-white transition hover:bg-chip"
+            >
+              Write my badge to an NFC sticker
+            </button>
+          )}
+        </div>
+      )}
+
       {/* TODO(logic): Add to wallet (Apple/Google Wallet pass). */}
       <button type="button" className="mt-2.5 w-full rounded-lg border border-line py-2.5 text-[0.6875rem] font-bold text-white transition hover:bg-chip">
         Add to wallet
       </button>
-      {/* TODO(logic): NFC read, once tap-to-connect is built. */}
       <Link to="/scan" className="mt-2 block w-full rounded-lg bg-brand py-2.5 text-center text-[0.6875rem] font-bold text-white transition hover:brightness-110">
         Scan a badge
       </Link>

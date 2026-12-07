@@ -82,7 +82,12 @@ function publicBase(): string {
 
 /** Full link that goes into the QR code. */
 export function badgeUrl(p: ProfileData): string {
-  return `${publicBase()}/p#d=${encodeShared(buildShared(p))}`;
+  return badgeUrlFor(encodeShared(buildShared(p)));
+}
+
+/** Full badge link for an already-encoded payload (for example one just scanned from someone else's QR). */
+export function badgeUrlFor(encoded: string): string {
+  return `${publicBase()}/p#d=${encoded}`;
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_TEXT) : "");
