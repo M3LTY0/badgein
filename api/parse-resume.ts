@@ -73,7 +73,8 @@ function hostsOf(request: Request): string[] {
 
 /** GET /api/parse-resume: a status check. Says whether the key is set, never the key itself. */
 export function GET(request: Request): Response {
-  return json(200, { configured: Boolean(process.env.ANTHROPIC_API_KEY), model: MODEL, hosts: hostsOf(request) });
+  void request;
+  return json(200, { configured: Boolean(process.env.ANTHROPIC_API_KEY), model: MODEL });
 }
 
 export async function POST(request: Request): Promise<Response> {
