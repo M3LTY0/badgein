@@ -31,7 +31,7 @@ const SCHEMA = {
       type: "array",
       items: { type: "string" },
       description:
-        "Up to 12 skills the resume clearly shows, most relevant first. Use the exact spelling from the known-skills list when one matches. Short labels (1-3 words).",
+        "Every skill the resume explicitly lists (for example in a Skills section), then other skills it clearly demonstrates, up to 15 in total. Use the exact spelling from the known-skills list when one matches. Short labels (1-3 words).",
     },
     certs: {
       type: "array",

@@ -112,8 +112,9 @@ export default function Profile() {
 
   /** Merge what the parser found into the profile. Skills/certs are added to, never removed from. */
   const applyParsed = (p: ParsedResume, fileName: string, source: "ai" | "local") => {
-    const newSkills = p.skills.filter((s) => !skills.includes(s));
-    const newCerts = p.certs.filter((c) => !certs.includes(c));
+    // Only as many as fit under the cap, so the "added N skills" message stays true.
+    const newSkills = p.skills.filter((s) => !skills.includes(s)).slice(0, Math.max(0, MAX_ITEMS - skills.length));
+    const newCerts = p.certs.filter((c) => !certs.includes(c)).slice(0, Math.max(0, MAX_ITEMS - certs.length));
     update({
       resume: fileName,
       ...(p.name && { name: p.name }),

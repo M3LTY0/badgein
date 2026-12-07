@@ -18,7 +18,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 // AI parsing endpoint (api/parse-resume.ts). Set VITE_RESUME_API=off to use keyword matching only.
 const AI_URL: string = import.meta.env.VITE_RESUME_API ?? "/api/parse-resume";
 const AI_TIMEOUT_MS = 30_000;
-const MAX_AI_SKILLS = 12;
+const MAX_AI_SKILLS = 15;
 const MAX_AI_CERTS = 8;
 /** Same limit as a custom entry typed on the profile screen, so the badge QR stays scannable. */
 const MAX_LABEL = 40;
