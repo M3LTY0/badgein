@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { CONNECTIONS_KEY } from "./ConnectionsContext";
+import { CONNECTIONS_KEY, DEMO_SEEDED_KEY } from "./ConnectionsContext";
 import { PROFILE_KEY } from "./ProfileContext";
 
 export type Role = "attendee" | "employer";
@@ -65,7 +65,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const signOut = () => {
     try {
-      for (const k of [ACCOUNT_KEY, PROFILE_KEY, CONNECTIONS_KEY]) localStorage.removeItem(k);
+      for (const k of [ACCOUNT_KEY, PROFILE_KEY, CONNECTIONS_KEY, DEMO_SEEDED_KEY]) localStorage.removeItem(k);
+      // Also forget the LinkedIn sign-in (Supabase keeps it under "sb-..." keys), so the next person on this device
+      // doesn't inherit its name or photo.
+      for (const k of Object.keys(localStorage)) if (k.startsWith("sb-")) localStorage.removeItem(k);
     } catch {
       /* ignore */
     }

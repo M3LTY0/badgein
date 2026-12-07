@@ -37,15 +37,25 @@ The PDF is read in the browser and never leaves the device.
 - Certifications on a line that says "studying", "preparing", "pursuing" etc. are ignored (not held yet).
 - Keyword matching is best-effort. Users are told to check the result, and the program field is the weakest part.
 
-## AI parsing (switched off)
+## AI parsing
 
-An AI version exists but is commented out in `src/lib/resumeParser.ts`. It needs a paid Anthropic API key:
+When the resume API is available, the upload sends the resume's text (not the PDF) to `/api/parse-resume`, which asks
+Claude (Haiku) to pull out the same fields. It also finds skills and certifications that aren't in the dropdown lists.
+If the API is missing, slow or failing, the app falls back to keyword matching above, so upload always works.
 
-1. Uncomment the marked lines in `resumeParser.ts` (the two constants, the "AI parsing" block, and the lines in `parseResume`).
-2. `cp .env.example .env`, add `ANTHROPIC_API_KEY`, then run `npm run api` in a second terminal.
+- **Production:** `api/parse-resume.ts` runs as a Vercel function. Add `ANTHROPIC_API_KEY` in Vercel (Project >
+  Settings > Environment Variables) and redeploy. Set a monthly spend limit for the key's workspace in the Claude Console.
+- **Locally:** `cp .env.example .env`, add `ANTHROPIC_API_KEY`, then run `npm run api` (Node 22.18+) next to `npm run dev`.
+- **Limits:** there is no login, so the endpoint only accepts requests from the site's own pages, caps the text at
+  30,000 characters and allows 6 requests per minute per IP. The rate limit is per server instance, so it's best
+  effort: the Console spend limit is the real backstop.
+- Resume text is sent to Anthropic. Tell users before they upload.
 
-The server (`server/parse-resume.mjs`) has no login or rate limiting. Add both before exposing it publicly, and tell
-users their resume text is sent to Anthropic.
+## Demo data
+
+The employer view fills an empty list with 8 sample candidates the first time it opens on a device
+(`src/data/demoProfiles.ts`), so it never looks empty at the booth. **Hold the logo for a second** to reset the demo: it
+clears everything saved on that device and brings the samples back.
 
 ## QR badges
 

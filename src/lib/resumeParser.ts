@@ -15,10 +15,13 @@ export type ParseOutcome = { data: ParsedResume; source: "ai" | "local" };
 export class ResumeError extends Error {}
 
 const MAX_BYTES = 10 * 1024 * 1024;
-// AI parsing is switched off for now (see the commented-out block near the bottom of this file).
-// To turn it back on, uncomment these two lines, the "AI parsing" block, and the marked lines in parseResume().
-// const AI_URL: string = import.meta.env.VITE_RESUME_API ?? "/api/parse-resume";
-// const AI_TIMEOUT_MS = 25_000;
+// AI parsing endpoint (api/parse-resume.ts). Set VITE_RESUME_API=off to use keyword matching only.
+const AI_URL: string = import.meta.env.VITE_RESUME_API ?? "/api/parse-resume";
+const AI_TIMEOUT_MS = 30_000;
+const MAX_AI_SKILLS = 15;
+const MAX_AI_CERTS = 8;
+/** Same limit as a custom entry typed on the profile screen, so the badge QR stays scannable. */
+const MAX_LABEL = 40;
 
 /* ---------------------------------------------------------------- PDF -> text */
 
@@ -216,52 +219,64 @@ export function localExtract(text: string): ParsedResume {
   };
 }
 
-/* -------------------------------------------- AI parsing (currently disabled) */
-// Sends the resume text to /api/parse-resume (server/parse-resume.mjs) and sanitises the answer.
-// Needs the server running (npm run api) and a paid Anthropic API key. Uncomment to re-enable.
-//
+/* ------------------------------------------------------------------ AI parsing */
+// Sends the resume text (not the PDF) to /api/parse-resume and sanitises the answer.
 
-// const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
-// const onlyKnown = (v: unknown, options: string[]) =>
-//   Array.isArray(v) ? options.filter((o) => v.includes(o)) : [];
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 
-// /** Treat the server's answer as untrusted: keep only strings of sensible length and values from our lists. */
-// export function sanitizeParsed(raw: unknown): ParsedResume {
-//   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-//   return {
-//     name: str(o.name, 80),
-//     program: str(o.program, 80),
-//     linkedin: str(o.linkedin, 200),
-//     skills: onlyKnown(o.skills, SKILLS),
-//     certs: onlyKnown(o.certs, CERTIFICATIONS),
-//   };
-// }
+/** Strings of sensible length, spelled like our list when they match an entry (any case), no repeats. */
+function cleanList(v: unknown, options: string[], max: number): string[] {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const item of v) {
+    const typed = str(item, 100)?.replace(/\s+/g, " ");
+    if (!typed || typed.length > MAX_LABEL) continue;
+    const value = options.find((o) => o.toLowerCase() === typed.toLowerCase()) ?? typed;
+    if (!out.some((x) => x.toLowerCase() === value.toLowerCase())) out.push(value);
+    if (out.length >= max) break;
+  }
+  return out;
+}
 
-// async function aiExtract(text: string): Promise<ParsedResume | null> {
-//   if (AI_URL === "off") return null;
-//   const ctrl = new AbortController();
-//   const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
-//   try {
-//     const res = await fetch(AI_URL, {
-//       method: "POST",
-//       headers: { "Content-Type": "application/json" },
-//       // The server only picks from these lists, so they stay defined in one place (options.ts).
-//       body: JSON.stringify({ text: text.slice(0, 30_000), skills: SKILLS, certs: CERTIFICATIONS }),
-//       signal: ctrl.signal,
-//     });
-//     // A static host may answer with its index.html (status 200) when there is no API: that is "no AI available".
-//     if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return null;
-//     return sanitizeParsed(await res.json());
-//   } catch {
-//     return null;
-//   } finally {
-//     clearTimeout(timer);
-//   }
-// }
+/** Treat the server's answer as untrusted: keep only strings of sensible length. */
+export function sanitizeParsed(raw: unknown): ParsedResume {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const linkedin = str(o.linkedin, 200)?.match(LINKEDIN_RE)?.[0];
+  return {
+    name: str(o.name, 80),
+    program: str(o.program, 80),
+    linkedin: linkedin ? (linkedin.startsWith("http") ? linkedin : `https://${linkedin}`) : undefined,
+    skills: cleanList(o.skills, SKILLS, MAX_AI_SKILLS),
+    certs: cleanList(o.certs, CERTIFICATIONS, MAX_AI_CERTS),
+  };
+}
+
+/** The AI's reading of the resume, or null when the API is off, unreachable, slow or failing. */
+async function aiExtract(text: string): Promise<ParsedResume | null> {
+  if (AI_URL === "off") return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+  try {
+    const res = await fetch(AI_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // The lists tell the AI our spellings, so its answers line up with the dropdowns (options.ts).
+      body: JSON.stringify({ text: text.slice(0, 30_000), skills: SKILLS, certs: CERTIFICATIONS }),
+      signal: ctrl.signal,
+    });
+    // A static host may answer with its index.html (status 200) when there is no API: that is "no AI available".
+    if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return null;
+    return sanitizeParsed(await res.json());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /* ----------------------------------------------------------------- entry point */
 
-/** Upload -> text -> fields, using keyword matching against the skill and certification lists. */
+/** Upload -> text -> fields. Tries the AI first, and falls back to keyword matching against our lists. */
 export async function parseResume(file: File): Promise<ParseOutcome> {
   if (
     file.type !== "application/pdf" &&
@@ -286,8 +301,7 @@ export async function parseResume(file: File): Promise<ParseOutcome> {
     );
   }
 
-  // AI parsing disabled for now. To re-enable, uncomment the next two lines and delete the final return.
-  // const ai = await aiExtract(text);
-  // return ai ? { data: ai, source: "ai" } : { data: localExtract(text), source: "local" };
-  return { data: localExtract(text), source: "local" };
+
+  const ai = await aiExtract(text);
+  return ai ? { data: ai, source: "ai" } : { data: localExtract(text), source: "local" };
 }

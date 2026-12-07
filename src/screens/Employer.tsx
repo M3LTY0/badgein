@@ -9,11 +9,20 @@ type Status = RecruitmentStatus;
 type Candidate = {
   /** The badge ID. */
   key: string;
-  name: string; program: string; skills: string; certs: string; status: Status;
+  name: string; program: string; skills: string; skillList: string[]; certs: string; status: Status;
   resume: string; linkedin: string; notes: string; savedAt: number;
 };
 
 const FILTERS = ["All", "Software Dev", "Data Analytics", "UX Design"] as const;
+
+/** "just now", "5 min ago", "2 h ago", or the date for anything older than a day. */
+function scannedAgo(t: number, now = Date.now()): string {
+  const min = Math.floor((now - t) / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} h ago`;
+  return new Date(t).toLocaleDateString();
+}
 
 const pill = (s: Status) =>
   s === "New"
@@ -26,10 +35,14 @@ const pill = (s: Status) =>
 
 export default function Employer() {
   const { account } = useAccount();
-  const { connections, add, updateRecruitment } = useConnections();
+  const { connections, add, updateRecruitment, seedDemoOnce } = useConnections();
   const [scanning, setScanning] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [skill, setSkill] = useState("");
   const [selected, setSelected] = useState("");
+
+  // First visit on this device: show the sample connections so the list isn't empty at the booth.
+  useEffect(seedDemoOnce, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Close the scan dialog with Escape.
   useEffect(() => {
@@ -45,6 +58,7 @@ export default function Employer() {
       name: c.name,
       program: programGroup(c.program),
       skills: c.skills.join(", ") || "—",
+      skillList: c.skills,
       certs: c.certs.join(", ") || "None listed",
       status: c.status ?? "New",
       notes: c.notes ?? "",
@@ -54,7 +68,15 @@ export default function Employer() {
     }));
     return scanned;
   }, [connections]);
-  const rows = all.filter((c) => filter === "All" || c.program === filter);
+  // Every skill on someone in the list, most common first, for the skill filter.
+  const skillOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of all) for (const s of c.skillList) counts.set(s, (counts.get(s) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([s]) => s);
+  }, [all]);
+  const rows = all.filter(
+    (c) => (filter === "All" || c.program === filter) && (!skill || c.skillList.includes(skill)),
+  );
   const current = all.find((c) => c.key === selected) ?? all[0];
   const set = (s: Status) => current && updateRecruitment(current.key, { status: s });
 
@@ -97,6 +119,22 @@ export default function Employer() {
                 {f}
               </button>
             ))}
+            <span className="relative">
+              <select
+                aria-label="Filter by skill"
+                value={skill}
+                onChange={(e) => setSkill(e.target.value)}
+                className={`cursor-pointer appearance-none rounded-full py-1 pl-2.5 pr-5 text-[9px] font-medium outline-none [&>option]:text-black ${
+                  skill ? "bg-brand text-white" : "bg-chip text-brand hover:bg-line"
+                }`}
+              >
+                <option value="">Any skill</option>
+                {skillOptions.map((s) => <option key={s}>{s}</option>)}
+              </select>
+              <svg className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" width="7" height="7" viewBox="0 0 10 10" fill="none" aria-hidden>
+                <path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={skill ? "text-white" : "text-brand"} />
+              </svg>
+            </span>
           </div>
         </div>
 
@@ -127,7 +165,7 @@ export default function Employer() {
               </thead>
               <tbody>
                 {rows.length === 0 && (
-                  <tr><td colSpan={4} className="px-2 py-4 text-center text-slate-400">No one in this group yet.</td></tr>
+                  <tr><td colSpan={4} className="px-2 py-4 text-center text-slate-400">No one matches these filters yet.</td></tr>
                 )}
                 {rows.map((c) => (
                   <tr
@@ -152,6 +190,7 @@ export default function Employer() {
           <aside className="flex flex-col rounded-lg border border-line p-2.5">
             <h2 className="text-[12px] font-extrabold">{current.name}</h2>
             <p className="mt-1.5 text-[9.5px] text-slate-400">{current.program}</p>
+            <p className="mt-0.5 text-[9px] text-slate-500">Scanned {scannedAgo(current.savedAt)}</p>
             <p className="mt-3 text-[9.5px] text-slate-400">Certifications</p>
             <p className="mt-1.5 text-[9px] text-slate-300">{current.certs}</p>
             <p className="mt-3 text-[9.5px] text-slate-400">Skills</p>
@@ -232,6 +271,7 @@ export default function Employer() {
               add(shared);
               setSelected(shared.id);
               setFilter("All");
+              setSkill("");
               setScanning(false);
             }}
           />
