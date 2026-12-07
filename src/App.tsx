@@ -7,9 +7,11 @@ import { ConnectionsProvider } from "./ConnectionsContext";
 import { ProfileProvider } from "./ProfileContext";
 import Badge from "./screens/Badge";
 import Employer from "./screens/Employer";
+import Maker from "./screens/Maker";
 import Profile from "./screens/Profile";
 import PublicProfile from "./screens/PublicProfile";
 import Scan from "./screens/Scan";
+import StickerBadge from "./screens/StickerBadge";
 import Welcome from "./screens/Welcome";
 
 export default function App() {
@@ -25,6 +27,8 @@ export default function App() {
                 <Route path="/welcome" element={<Welcome />} />
                 {/* Badge links must open for anyone, signed in or not. */}
                 <Route path="/p" element={<PublicProfile />} />
+                <Route path="/b/:code" element={<StickerBadge />} />
+                <Route path="/maker" element={<Maker />} />
                 <Route element={<RequireRole role="attendee" />}>
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/badge" element={<Badge />} />
