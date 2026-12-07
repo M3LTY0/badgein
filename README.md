@@ -62,6 +62,23 @@ clears everything saved on that device and brings the samples back.
 The badge QR encodes a link containing the profile (see `src/lib/badgeLink.ts`). Camera scanning needs `https` or `localhost`.
 The address in the QR is `VITE_PUBLIC_URL` if set, otherwise wherever the app is running (see `.env.example`).
 
+## NFC stickers
+
+A sticker holds the same link as the badge QR (`src/lib/nfc.ts`). Writing and in-app reading use Web NFC, which only
+Chrome on Android supports; on other browsers the NFC buttons are hidden.
+
+- **Writing (Android):** employers get a **Write sticker** button (the booth's badge station: scan the attendee's QR,
+  then hold a blank sticker to the phone). Android attendees also get **Write my badge to an NFC sticker** on the badge
+  screen. Stickers are locked after writing by default so nobody can overwrite them; locking can't be undone.
+- **Reading, any phone:** tapping a sticker opens the badge link. On iPhone it always opens in Safari, so employers
+  should use badgeIn in Safari (a home-screen web app keeps separate data). A signed-in employer is connected
+  automatically, with no button to press.
+- **Reading, Android in the app:** **Scan badge → Or tap their NFC sticker** adds them without opening a browser tab.
+- **Size:** links are about 230–720 characters depending on the profile. NTAG215 holds about 490, NTAG216 about 860.
+  The writer shows which stickers a badge fits on.
+- Write real stickers from the **live site**: links written on a preview deployment point at the preview, which is
+  behind the Vercel login.
+
 ## Putting it online (Vercel)
 
 Once the app is on a public https address, anyone can open a badge link from any phone on any network.

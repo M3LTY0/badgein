@@ -1,12 +1,28 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
 import { parseBadgeLink } from "../lib/badgeLink";
 
-/** What opens when someone scans a badge with their phone's own camera (or after an in-app scan). */
+/**
+ * What opens when someone scans a badge with their phone's own camera, taps a badge's NFC sticker (on iPhone this
+ * always opens in Safari), or after an in-app scan.
+ */
 export default function PublicProfile() {
   const { hash } = useLocation();
+  const { account } = useAccount();
   const { add, has } = useConnections();
   const parsed = parseBadgeLink(hash);
+  const [justConnected, setJustConnected] = useState("");
+
+  // A signed-in employer who taps or scans a badge is connected straight away: no "Save" button to find.
+  const autoId = account?.role === "employer" && parsed && !has(parsed.shared.id) ? parsed.shared.id : "";
+  useEffect(() => {
+    if (!autoId || !parsed) return;
+    add(parsed.shared);
+    setJustConnected(parsed.shared.name);
+    navigator.vibrate?.(50);
+  }, [autoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!parsed) {
     return (
@@ -24,6 +40,12 @@ export default function PublicProfile() {
   return (
     <div className="flex flex-1 flex-col">
       <Link to="/employer" className="self-start text-[0.5938rem] text-slate-300 hover:text-white">‹ Connections</Link>
+
+      {justConnected && (
+        <p role="status" className="mt-2 rounded-lg bg-green-500/15 px-2 py-1.5 text-center text-[0.625rem] font-bold text-green-400 motion-safe:animate-[pulse_1s_ease-in-out_1]">
+          ✓ Connected with {justConnected}
+        </p>
+      )}
 
       <div className="mt-3">
         <h2 className="text-[0.875rem] font-extrabold leading-tight">{p.name}</h2>
