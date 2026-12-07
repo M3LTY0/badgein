@@ -116,6 +116,8 @@ export async function POST(request: Request): Promise<Response> {
       console.error("parse-resume: stopped early:", message.stop_reason);
       return json(502, { error: "could not parse resume" });
     }
+    // One line per successful call, so Vercel's logs show real usage. Token counts only, never resume content.
+    console.log(`parse-resume ok: model=${message.model} input_tokens=${message.usage.input_tokens} output_tokens=${message.usage.output_tokens}`);
     const out = message.content.find((b) => b.type === "text");
     if (!out || out.type !== "text") return json(502, { error: "could not parse resume" });
     return json(200, JSON.parse(out.text));
