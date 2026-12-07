@@ -63,21 +63,45 @@ const stringList = (v: unknown) =>
 
 let client: Anthropic | null = null;
 
+/** Hosts this request may come from: whatever address the visitor used, as Vercel reports it. */
+function hostsOf(request: Request): string[] {
+  return [request.headers.get("x-forwarded-host"), request.headers.get("host"), new URL(request.url).host]
+    .flatMap((h) => (h ? h.split(",") : []))
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** GET /api/parse-resume: a status check. Says whether the key is set, never the key itself. */
+export function GET(request: Request): Response {
+  return json(200, { configured: Boolean(process.env.ANTHROPIC_API_KEY), model: MODEL, hosts: hostsOf(request) });
+}
+
 export async function POST(request: Request): Promise<Response> {
-  if (!process.env.ANTHROPIC_API_KEY) return json(503, { error: "resume parsing is not configured" });
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.warn("parse-resume refused: ANTHROPIC_API_KEY is not set for this deployment");
+    return json(503, { error: "resume parsing is not configured" });
+  }
 
   // Only this site's own pages may call the endpoint. (Not real security, since the header can be faked
   // outside a browser, but it stops other websites from using it through their visitors' browsers.)
   const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  let originHost = "";
   try {
-    if (!origin || new URL(origin).host !== host) return json(403, { error: "forbidden" });
+    originHost = origin ? new URL(origin).host.toLowerCase() : "";
   } catch {
+    /* treated as missing */
+  }
+  const hosts = hostsOf(request);
+  if (!originHost || !hosts.includes(originHost)) {
+    console.warn(`parse-resume refused: origin "${origin}" is not this site (${hosts.join(", ")})`);
     return json(403, { error: "forbidden" });
   }
 
   const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-  if (rateLimited(ip)) return json(429, { error: "too many requests, try again in a minute" });
+  if (rateLimited(ip)) {
+    console.warn("parse-resume refused: rate limit");
+    return json(429, { error: "too many requests, try again in a minute" });
+  }
 
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) return json(413, { error: "request too large" });
   const raw = await request.text();
