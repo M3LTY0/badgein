@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import Avatar from "../components/Avatar";
 import { CERTIFICATIONS, SKILLS } from "../lib/options";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
 import { useProfile } from "../ProfileContext";
@@ -101,7 +102,7 @@ function MultiSelect({ values, onChange, placeholder, options, addLabel }: {
 export default function Profile() {
   const navigate = useNavigate();
   const { profile, update } = useProfile();
-  const { name, program, skills, certs, resume, linkedin, share } = profile;
+  const { name, program, skills, certs, resume, linkedin, share, photo } = profile;
   const setShare = (patch: Partial<typeof share>) => update({ share: { ...share, ...patch } });
   const setName = (v: string) => update({ name: v });
   const setProgram = (v: string) => update({ program: v });
@@ -155,7 +156,10 @@ export default function Profile() {
       onSubmit={(e) => { e.preventDefault(); navigate("/badge"); }}
     >
       <Link to="/" className="self-start text-[0.5938rem] text-slate-300 hover:text-white">‹ Back</Link>
-      <h2 className="mt-2.5 text-[0.875rem] font-extrabold">Your profile</h2>
+      <div className="mt-2.5 flex items-center gap-2">
+        {photo && <Avatar name={name} photo={photo} size={1.75} />}
+        <h2 className="text-[0.875rem] font-extrabold">Your profile</h2>
+      </div>
 
       <div className="mb-3 mt-3 flex flex-col gap-2.5">
         {/* Upload comes first: a good resume fills in most of the fields below. */}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
+import Avatar from "../components/Avatar";
 import EmergexButton from "../components/EmergexButton";
 import { useProfile } from "../ProfileContext";
 import { badgeUrl } from "../lib/badgeLink";
@@ -49,7 +50,8 @@ export default function Badge() {
 
       <div className="mt-3 flex flex-col items-center rounded-xl bg-gradient-to-b from-brand-deep to-[#0a2f8a] px-3 pb-3 pt-3">
         <span className="h-1 w-9 rounded-full bg-white/80" />
-        <p className="mt-3.5 text-[0.7812rem] font-extrabold leading-tight">{profile.name}</p>
+        {profile.photo && <Avatar name={profile.name} photo={profile.photo} size={2.75} className="mt-3" />}
+        <p className={`${profile.photo ? "mt-1.5" : "mt-3.5"} text-[0.7812rem] font-extrabold leading-tight`}>{profile.name}</p>
         <p className="mt-0.5 text-[0.5312rem] text-blue-100">{[programShort, "Career Fair 2026"].filter(Boolean).join(" · ")}</p>
         {/* Encodes a link to this attendee's profile, honouring the sharing toggles on the profile screen. */}
         <div className="mt-2 rounded-lg bg-white p-1.5">

@@ -66,6 +66,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const signOut = () => {
     try {
       for (const k of [ACCOUNT_KEY, PROFILE_KEY, CONNECTIONS_KEY, DEMO_SEEDED_KEY]) localStorage.removeItem(k);
+      // Also forget the LinkedIn sign-in (Supabase keeps it under "sb-..." keys), so the next person on this device
+      // doesn't inherit its name or photo.
+      for (const k of Object.keys(localStorage)) if (k.startsWith("sb-")) localStorage.removeItem(k);
     } catch {
       /* ignore */
     }

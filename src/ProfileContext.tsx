@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { supabase } from "./lib/supabase";
 
 export type ShareSettings = { resume: boolean; certs: boolean; linkedin: boolean };
 
@@ -7,6 +8,8 @@ export type ProfileData = {
   id: string;
   name: string; program: string; skills: string[]; certs: string[]; resume: string;
   linkedin: string;
+  /** Profile picture URL from LinkedIn sign-in, or "". Shown on this device only (not in the badge QR). */
+  photo: string;
   /** What the badge QR reveals. Name, program and skills are always shared. */
   share: ShareSettings;
 };
@@ -29,6 +32,7 @@ const defaults: ProfileData = {
   certs: [],
   resume: "",
   linkedin: "",
+  photo: "",
   share: { resume: true, certs: true, linkedin: true },
 };
 
@@ -58,6 +62,31 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     }
   }, [profile]);
   const update = (patch: Partial<ProfileData>) => setProfile((p) => ({ ...p, ...patch }));
+
+  // Signed in with LinkedIn: take the profile picture from that session. Done on every load because LinkedIn's
+  // picture links expire after a while, and the session hands out a fresh one.
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const meta = data.session?.user.user_metadata;
+        const raw = (meta?.picture ?? meta?.avatar_url) as unknown;
+        if (cancelled || typeof raw !== "string") return;
+        try {
+          if (new URL(raw).protocol === "https:") setProfile((p) => (p.photo === raw ? p : { ...p, photo: raw }));
+        } catch {
+          /* not a URL: ignore */
+        }
+      })
+      .catch(() => {
+        /* no session or offline: keep whatever photo we had */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return <ProfileCtx.Provider value={{ profile, update }}>{children}</ProfileCtx.Provider>;
 }
 
