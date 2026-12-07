@@ -183,6 +183,11 @@ export default function Profile() {
             <span className="text-brand">Upload resume (PDF) to auto-fill</span>
           )}
         </label>
+        {!notice && !resume && (
+          <p className="-mt-1 text-[0.5rem] leading-snug text-slate-400">
+            The resume's text is sent to an AI service (Anthropic) to fill in your details. The file itself isn't uploaded.
+          </p>
+        )}
         {notice && (
           <p role="status" className={`-mt-1 text-[0.5312rem] leading-snug ${notice.kind === "error" ? "text-red-400" : "text-slate-300"}`}>
             {notice.text}

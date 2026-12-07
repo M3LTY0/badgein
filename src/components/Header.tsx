@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { useProfile } from "../ProfileContext";
@@ -12,12 +13,35 @@ export default function Header() {
     if (window.confirm("Sign out? This deletes your account and everything saved on this device, including saved connections. It can't be undone.")) signOut();
   };
 
+  // Hidden booth reset: hold the logo for a second. Clears this device's account, profile and connections, and brings
+  // back the sample connections, so the next visitor starts fresh.
+  const holdTimer = useRef<number | undefined>(undefined);
+  const held = useRef(false);
+  const startHold = () => {
+    held.current = false;
+    holdTimer.current = window.setTimeout(() => {
+      held.current = true;
+      if (window.confirm("Reset the demo? This clears everything saved on this device and restores the sample connections.")) signOut();
+    }, 1000);
+  };
+  const endHold = () => window.clearTimeout(holdTimer.current);
+
   // Attendees can rename themselves on the profile screen, so show that name.
   const shownName = account?.role === "attendee" ? profile.name || account.name : account?.name;
 
   return (
     <header className="flex items-center justify-between gap-[8px] px-[12px] py-[10px]">
-      <NavLink to="/" className="flex items-baseline gap-[8px]">
+      <NavLink
+        to="/"
+        className="flex select-none items-baseline gap-[8px] [-webkit-touch-callout:none]"
+        onPointerDown={startHold}
+        onPointerUp={endHold}
+        onPointerLeave={endHold}
+        onPointerCancel={endHold}
+        onContextMenu={(e) => e.preventDefault()}
+        // A long press shouldn't also follow the link.
+        onClick={(e) => held.current && e.preventDefault()}
+      >
         <Logo size={22} />
         <span className="text-[10px] text-blue-300/70">prototype</span>
       </NavLink>

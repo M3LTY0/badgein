@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { SharedProfile } from "./lib/badgeLink";
+import { demoConnections } from "./data/demoProfiles";
 
 export type RecruitmentStatus = "New" | "Interested" | "Follow up" | "Not interested";
 export type Connection = SharedProfile & { savedAt: number; status?: RecruitmentStatus; notes?: string };
@@ -8,9 +9,13 @@ type Ctx = {
   add: (p: SharedProfile) => void;
   has: (id: string) => boolean;
   updateRecruitment: (id: string, changes: { status?: RecruitmentStatus; notes?: string }) => void;
+  /** Fill an empty list with the sample connections, once per device (until the demo is reset). */
+  seedDemoOnce: () => void;
 };
 
 export const CONNECTIONS_KEY = "badgein.connections";
+/** Set once the sample connections have been offered, so deleting them all doesn't bring them back. */
+export const DEMO_SEEDED_KEY = "badgein.demoSeeded";
 const STORAGE_KEY = CONNECTIONS_KEY;
 
 function load(): Connection[] {
@@ -48,7 +53,19 @@ export function ConnectionsProvider({ children }: { children: ReactNode }) {
   const updateRecruitment: Ctx["updateRecruitment"] = (id, changes) =>
     setConnections((list) => list.map((c) => c.id === id ? { ...c, ...changes } : c));
 
-  return <ConnectionsCtx.Provider value={{ connections, add, has, updateRecruitment }}>{children}</ConnectionsCtx.Provider>;
+  const seedDemoOnce = () => {
+    try {
+      if (localStorage.getItem(DEMO_SEEDED_KEY)) return;
+      localStorage.setItem(DEMO_SEEDED_KEY, "1");
+    } catch {
+      return; // storage blocked: skip the samples rather than re-adding them on every visit
+    }
+    setConnections((list) => (list.length ? list : demoConnections()));
+  };
+
+  return (
+    <ConnectionsCtx.Provider value={{ connections, add, has, updateRecruitment, seedDemoOnce }}>{children}</ConnectionsCtx.Provider>
+  );
 }
 
 export function useConnections() {
