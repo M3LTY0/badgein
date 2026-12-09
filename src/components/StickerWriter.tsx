@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { nfcErrorMessage, STICKER_CAPACITY, writeBadgeSticker } from "../lib/nfc";
 
-type State = { kind: "idle" } | { kind: "waiting" } | { kind: "done"; locked: boolean } | { kind: "error"; text: string };
+type State =
+  | { kind: "idle" }
+  | { kind: "saving" }
+  | { kind: "waiting" }
+  | { kind: "done"; locked: boolean }
+  | { kind: "error"; text: string };
 
-/** Size hint for a badge link: which common stickers it fits on. */
-function fitText(length: number): { text: string; warn: boolean } {
-  if (length <= STICKER_CAPACITY.NTAG213) return { text: "Fits any sticker.", warn: false };
-  if (length <= STICKER_CAPACITY.NTAG215) return { text: "Fits NTAG215 and NTAG216 stickers.", warn: false };
-  if (length <= STICKER_CAPACITY.NTAG216) return { text: "Too big for NTAG215. Needs an NTAG216 sticker.", warn: true };
-  return { text: "Too big for common stickers. Remove a few skills or certifications first.", warn: true };
-}
-
-/** Writes one badge link to an NFC sticker (Chrome on Android). Shows progress, errors and the size check. */
-export default function StickerWriter({ url, name }: { url: string; name: string }) {
+/**
+ * Writes one badge to an NFC sticker (Chrome on Android). `getUrl` saves the badge and returns its short sticker
+ * link; it runs once, and a retry after a failed write reuses the same link.
+ */
+export default function StickerWriter({ getUrl, name }: { getUrl: () => Promise<string>; name: string }) {
   const [lock, setLock] = useState(true);
   const [state, setState] = useState<State>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
-  const fit = fitText(url.length);
+  const url = useRef<string | null>(null);
 
   // Stop waiting for a sticker if this closes mid-write.
   useEffect(() => () => abort.current?.abort(), []);
@@ -25,9 +25,23 @@ export default function StickerWriter({ url, name }: { url: string; name: string
     abort.current?.abort();
     const ctrl = new AbortController();
     abort.current = ctrl;
+
+    if (!url.current) {
+      setState({ kind: "saving" });
+      try {
+        url.current = await getUrl();
+      } catch (err) {
+        return setState({ kind: "error", text: err instanceof Error ? err.message : "Couldn't save the badge. Try again." });
+      }
+      if (ctrl.signal.aborted) return;
+    }
+    if (url.current.length > STICKER_CAPACITY.NTAG213) {
+      return setState({ kind: "error", text: "The sticker link is too long for these stickers. Check VITE_PUBLIC_URL." });
+    }
+
     setState({ kind: "waiting" });
     try {
-      await writeBadgeSticker(url, { lock, signal: ctrl.signal });
+      await writeBadgeSticker(url.current, { lock, signal: ctrl.signal });
       navigator.vibrate?.(60);
       setState({ kind: "done", locked: lock });
     } catch (err) {
@@ -39,11 +53,12 @@ export default function StickerWriter({ url, name }: { url: string; name: string
   return (
     <div className="rounded-lg border border-line p-2 text-left">
       <p className="text-[0.625rem] font-bold text-white">Write {name ? `${name}'s` : "this"} badge to a sticker</p>
-      <p className={`mt-0.5 text-[0.5rem] ${fit.warn ? "text-yellow-300" : "text-slate-400"}`}>
-        {url.length} characters. {fit.text}
-      </p>
 
-      {state.kind === "waiting" ? (
+      {state.kind === "saving" ? (
+        <p role="status" className="mt-2 animate-pulse rounded-lg bg-chip px-2 py-2.5 text-center text-[0.625rem] font-bold text-slate-300">
+          Saving the badge…
+        </p>
+      ) : state.kind === "waiting" ? (
         <div role="status" className="mt-2 rounded-lg bg-chip px-2 py-2.5 text-center">
           <p className="animate-pulse text-[0.625rem] font-bold text-brand">Hold a blank sticker to the back of this phone…</p>
           <button type="button" onClick={() => abort.current?.abort()} className="mt-1.5 text-[0.5312rem] text-slate-300 underline">
@@ -55,7 +70,7 @@ export default function StickerWriter({ url, name }: { url: string; name: string
           <p className="text-[0.625rem] font-bold text-green-400">✓ Sticker written{state.locked ? " and locked" : ""}</p>
           <p className="mt-0.5 text-[0.5rem] text-slate-300">Any phone that taps it, iPhone included, opens this badge.</p>
           <button type="button" onClick={() => setState({ kind: "idle" })} className="mt-1.5 text-[0.5312rem] font-bold text-brand underline">
-            Write another
+            Write another copy
           </button>
         </div>
       ) : (

@@ -66,7 +66,7 @@ export function encodeShared(s: SharedProfile): string {
  * on localhost still opens the live site on someone else's phone. If it is unset or invalid, the QR uses wherever
  * the app is currently running, which is already right when you open the live site itself.
  */
-function publicBase(): string {
+export function publicBase(): string {
   const configured = import.meta.env.VITE_PUBLIC_URL;
   if (configured) {
     try {

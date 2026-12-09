@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Scanner from "../components/Scanner";
-import StickerWriter from "../components/StickerWriter";
 import { nfcErrorMessage, nfcSupported, scanBadgeStickers } from "../lib/nfc";
 import { useConnections, type RecruitmentStatus } from "../ConnectionsContext";
 import { exportCandidatesCsv } from "../lib/exportCandidates";
-import { badgeUrlFor, parseBadgeLink, programGroup, type SharedProfile } from "../lib/badgeLink";
+import { parseBadgeLink, programGroup, type SharedProfile } from "../lib/badgeLink";
+import { lookupSticker, stickerCodeFrom } from "../lib/stickerBadges";
 import { useAccount } from "../AccountContext";
 
 type Status = RecruitmentStatus;
@@ -38,10 +38,7 @@ const pill = (s: Status) =>
 export default function Employer() {
   const { account } = useAccount();
   const { connections, add, updateRecruitment, seedDemoOnce } = useConnections();
-  // "add": scan (or tap) a badge into the list. "write": the booth's badge station, writing attendees' stickers.
-  const [dialog, setDialog] = useState<null | "add" | "write">(null);
-  const scanning = dialog !== null;
-  const setScanning = (on: boolean) => setDialog(on ? "add" : null);
+  const [scanning, setScanning] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [skill, setSkill] = useState("");
   const [selected, setSelected] = useState("");
@@ -114,16 +111,6 @@ export default function Employer() {
             >
               Export CSV
             </button>
-            {nfcSupported() && (
-              <button
-                type="button"
-                onClick={() => setDialog("write")}
-                title="Badge station: write an attendee's badge to an NFC sticker"
-                className="rounded-full border border-line px-3 py-1 text-[9px] font-bold text-white hover:bg-chip"
-              >
-                Write sticker
-              </button>
-            )}
             <button
               onClick={() => setScanning(true)}
               className="rounded-full bg-brand px-3 py-1 text-[9px] font-bold text-white hover:brightness-110"
@@ -277,7 +264,7 @@ export default function Employer() {
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
         role="dialog"
         aria-modal="true"
-        aria-label={dialog === "write" ? "Write a badge sticker" : "Scan a badge"}
+        aria-label="Scan a badge"
         onClick={() => setScanning(false)}
       >
         <div
@@ -285,17 +272,11 @@ export default function Employer() {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-[12px] font-extrabold">{dialog === "write" ? "Write a badge sticker" : "Add a badge"}</h2>
+            <h2 className="text-[12px] font-extrabold">Add a badge</h2>
             <button onClick={() => setScanning(false)} aria-label="Close" className="text-[14px] leading-none text-slate-300 hover:text-white">×</button>
           </div>
-          {dialog === "write" ? (
-            <StickerStation />
-          ) : (
-            <>
-              <Scanner onProfile={(shared) => addAndShow(shared)} />
-              {nfcSupported() && <TapToAdd onProfile={addAndShow} />}
-            </>
-          )}
+          <Scanner onProfile={(shared) => addAndShow(shared)} />
+          {nfcSupported() && <TapToAdd onProfile={addAndShow} />}
         </div>
       </div>
     )}
@@ -319,12 +300,23 @@ function TapToAdd({ onProfile }: { onProfile: (p: SharedProfile) => void }) {
     setState("waiting");
     try {
       await scanBadgeStickers(
-        (url) => {
-          const parsed = parseBadgeLink(url);
-          if (!parsed) return setState("That sticker isn't a badgeIn badge.");
+        async (url) => {
+          // Stickers hold a short link (looked up online). Older ones, and QR-style links, carry the badge itself.
+          const code = stickerCodeFrom(url);
+          let shared: SharedProfile | null = null;
+          if (code) {
+            setState("looking");
+            const found = await lookupSticker(code);
+            if (ctrl.signal.aborted) return;
+            if (found === "offline") return setState("Couldn't look up that badge. Check the phone has signal or wifi, then tap again.");
+            shared = found === "not-found" ? null : found.shared;
+          } else {
+            shared = parseBadgeLink(url)?.shared ?? null;
+          }
+          if (!shared) return setState("That sticker isn't a badgeIn badge.");
           navigator.vibrate?.(60);
           ctrl.abort();
-          onProfileRef.current(parsed.shared);
+          onProfileRef.current(shared);
         },
         () => setState("Couldn't read that sticker. Hold it still against the back of the phone."),
         ctrl.signal,
@@ -336,9 +328,9 @@ function TapToAdd({ onProfile }: { onProfile: (p: SharedProfile) => void }) {
 
   return (
     <div className="mt-2 border-t border-line pt-2">
-      {state === "waiting" ? (
+      {state === "waiting" || state === "looking" ? (
         <p role="status" className="animate-pulse text-center text-[10px] font-bold text-brand">
-          Hold their badge sticker to the back of this phone…
+          {state === "looking" ? "Looking up their badge…" : "Hold their badge sticker to the back of this phone…"}
         </p>
       ) : (
         <>
@@ -353,26 +345,5 @@ function TapToAdd({ onProfile }: { onProfile: (p: SharedProfile) => void }) {
         </>
       )}
     </div>
-  );
-}
-
-/** Badge station: scan an attendee's badge QR from their phone, then write it to a blank sticker. */
-function StickerStation() {
-  const [badge, setBadge] = useState<{ name: string; encoded: string } | null>(null);
-  if (!badge) {
-    return (
-      <>
-        <p className="mb-2 text-[10px] leading-snug text-slate-300">Scan the attendee's badge QR (on their phone), then write it to a blank sticker.</p>
-        <Scanner onProfile={(shared, encoded) => setBadge({ name: shared.name, encoded })} />
-      </>
-    );
-  }
-  return (
-    <>
-      <StickerWriter key={badge.encoded} url={badgeUrlFor(badge.encoded)} name={badge.name} />
-      <button type="button" onClick={() => setBadge(null)} className="mt-2 w-full text-[10px] font-bold text-brand underline">
-        Scan the next badge
-      </button>
-    </>
   );
 }

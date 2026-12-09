@@ -30,7 +30,7 @@ export default function Inbox() {
 
       <button
         type="button"
-        onClick={continueWithLinkedIn}
+        onClick={() => continueWithLinkedIn()}
         className="mt-3.5 w-full rounded-md bg-linkedin py-2.5 text-[0.6562rem] font-bold text-white transition hover:brightness-110"
       >
         Continue with LinkedIn

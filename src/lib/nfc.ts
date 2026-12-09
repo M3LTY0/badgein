@@ -1,7 +1,8 @@
 // NFC stickers via Web NFC. Only Chrome on Android supports it; everywhere else `nfcSupported()` is false and the
 // app hides the NFC buttons. iPhones can still READ a sticker: tapping one opens its link in Safari (see PublicProfile).
 //
-// A sticker holds one thing: the attendee's badge link (the same link as their badge QR code).
+// A sticker holds one thing: a short link to the attendee's badge (`/b/<code>`, see stickerBadges.ts). Only badge
+// makers can write them, from the /maker page.
 
 // Web NFC isn't in TypeScript's DOM types yet, so these are the parts we use.
 type NdefRecordInit = { recordType: "url"; data: string };
@@ -21,10 +22,7 @@ const Reader = (): NdefReaderCtor | undefined =>
 
 export const nfcSupported = () => Boolean(Reader()) && window.isSecureContext;
 
-/**
- * Rough capacity for a single link, in characters. The real limit depends on the sticker: NTAG213 ~130,
- * NTAG215 ~490, NTAG216 ~860. Used only to warn before writing; the write itself reports if it doesn't fit.
- */
+/** Rough capacity for a single link, in characters. Sticker links are about 45, so they fit even an NTAG213. */
 export const STICKER_CAPACITY = { NTAG213: 130, NTAG215: 490, NTAG216: 860 } as const;
 
 /** Turns Web NFC's errors into something a person at a booth can act on. */
@@ -36,7 +34,7 @@ export function nfcErrorMessage(err: unknown): string {
   if (name === "NotReadableError") return "Couldn't reach NFC. Make sure it's switched on in the phone's settings.";
   if (name === "InvalidStateError") return "That sticker is locked, so it can't be written again. Use a new one.";
   if (name === "NetworkError")
-    return "Lost the sticker, or the badge is too big for it. Hold it still against the back of the phone, or try a bigger sticker (NTAG216).";
+    return "Lost the sticker before it finished. Hold it still against the back of the phone and try again.";
   return "Couldn't write that sticker. Try again, holding it still against the back of the phone.";
 }
 

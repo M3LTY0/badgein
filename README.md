@@ -64,20 +64,30 @@ The address in the QR is `VITE_PUBLIC_URL` if set, otherwise wherever the app is
 
 ## NFC stickers
 
-A sticker holds the same link as the badge QR (`src/lib/nfc.ts`). Writing and in-app reading use Web NFC, which only
-Chrome on Android supports; on other browsers the NFC buttons are hidden.
+A sticker holds a short link (`/b/<code>`, about 50 characters, so it fits even an NTAG213). The badge itself is saved in
+Supabase and looked up when the sticker is tapped (`src/lib/stickerBadges.ts`, `supabase/sticker-badges.sql`).
 
-- **Writing (Android):** employers get a **Write sticker** button (the booth's badge station: scan the attendee's QR,
-  then hold a blank sticker to the phone). Android attendees also get **Write my badge to an NFC sticker** on the badge
-  screen. Stickers are locked after writing by default so nobody can overwrite them; locking can't be undone.
-- **Reading, any phone:** tapping a sticker opens the badge link. On iPhone it always opens in Safari, so employers
-  should use badgeIn in Safari (a home-screen web app keeps separate data). A signed-in employer is connected
-  automatically, with no button to press.
+- **Writing is for badgeIn's makers only.** Open `/maker` in Chrome on an Android phone (Web NFC only works there),
+  sign in with LinkedIn, scan the attendee's badge QR, then hold a blank sticker to the phone. Stickers are locked after
+  writing by default so nobody can overwrite them; locking can't be undone. The page isn't linked from the app, but
+  that isn't what locks it: Supabase refuses to save badges for anyone not in the `badge_makers` table.
+- **Reading, any phone:** tapping a sticker opens the link. On iPhone it always opens in Safari, so employers should use
+  badgeIn in Safari (a home-screen web app keeps separate data). A signed-in employer is connected automatically.
+  Opening a sticker needs signal or wifi; the badge QR still works offline.
 - **Reading, Android in the app:** **Scan badge → Or tap their NFC sticker** adds them without opening a browser tab.
-- **Size:** links are about 230–720 characters depending on the profile. NTAG215 holds about 490, NTAG216 about 860.
-  The writer shows which stickers a badge fits on.
+- A locked sticker always opens the badge as it was when it was written. After a profile change, write a new sticker.
 - Write real stickers from the **live site**: links written on a preview deployment point at the preview, which is
   behind the Vercel login.
+
+### One-time setup (Supabase dashboard)
+
+1. **SQL Editor → New query**, paste `supabase/sticker-badges.sql`, **Run**. Safe to run again.
+2. **Authentication → URL Configuration → Redirect URLs**: make sure `https://<your site>/maker` is allowed
+   (or `https://<your site>/**`), so LinkedIn sign-in comes back to the badge station.
+3. Sign in once at `https://<your site>/maker`. It will say the account isn't a badge maker yet.
+4. Back in the SQL Editor, add yourself (the query is at the bottom of the SQL file, with your LinkedIn email):
+   `insert into public.badge_makers (user_id, note) select id, 'me' from auth.users where email = '...' on conflict do nothing;`
+5. Reload `/maker`. The scanner appears.
 
 ## Putting it online (Vercel)
 
