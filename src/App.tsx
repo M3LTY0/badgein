@@ -6,6 +6,7 @@ import { Home, RequireRole } from "./components/RouteGuards";
 import { ConnectionsProvider } from "./ConnectionsContext";
 import { ProfileProvider } from "./ProfileContext";
 import Badge from "./screens/Badge";
+import Connections from "./screens/Connections";
 import Employer from "./screens/Employer";
 import Maker from "./screens/Maker";
 import Profile from "./screens/Profile";
@@ -33,6 +34,7 @@ export default function App() {
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/badge" element={<Badge />} />
                   <Route path="/scan" element={<Scan />} />
+                  <Route path="/connections" element={<Connections />} />
                 </Route>
               </Route>
               <Route element={<RequireRole role="employer" />}>

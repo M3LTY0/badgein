@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import EmergexButton from "../components/EmergexButton";
+import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
 import { badgeUrl } from "../lib/badgeLink";
 
@@ -15,6 +16,7 @@ export default function Badge() {
   const linkRef = useRef<HTMLInputElement>(null);
   const copiedTimer = useRef<number>(0);
   const [copied, setCopied] = useState(false);
+  const { connections } = useConnections();
   // TODO(logic): the event name ("Career Fair 2026") is hardcoded below; take it from the event the user checked in to.
   const programShort = profile.program.split(",")[0].trim();
   const { share } = profile;
@@ -105,6 +107,9 @@ export default function Badge() {
       </button>
       <Link to="/scan" className="mt-2 block w-full rounded-lg bg-brand py-2.5 text-center text-[0.6875rem] font-bold text-white transition hover:brightness-110">
         Scan a badge
+      </Link>
+      <Link to="/connections" className="mt-2 block w-full rounded-lg border border-line py-2.5 text-center text-[0.6875rem] font-bold text-white transition hover:bg-chip">
+        My connections{connections.length > 0 ? ` (${connections.length})` : ""}
       </Link>
     </div>
   );

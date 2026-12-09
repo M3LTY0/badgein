@@ -7,6 +7,7 @@ export type Connection = SharedProfile & { savedAt: number; status?: Recruitment
 type Ctx = {
   connections: Connection[];
   add: (p: SharedProfile) => void;
+  remove: (id: string) => void;
   has: (id: string) => boolean;
   updateRecruitment: (id: string, changes: { status?: RecruitmentStatus; notes?: string }) => void;
   /** Fill an empty list with the sample connections, once per device (until the demo is reset). */
@@ -49,6 +50,7 @@ export function ConnectionsProvider({ children }: { children: ReactNode }) {
         ? list.map((c) => (c.id === p.id ? { ...p, savedAt: c.savedAt, status: c.status, notes: c.notes } : c))
         : [{ ...p, savedAt: Date.now() }, ...list]
     );
+  const remove = (id: string) => setConnections((list) => list.filter((c) => c.id !== id));
   const has = (id: string) => connections.some((c) => c.id === id);
   const updateRecruitment: Ctx["updateRecruitment"] = (id, changes) =>
     setConnections((list) => list.map((c) => c.id === id ? { ...c, ...changes } : c));
@@ -64,7 +66,7 @@ export function ConnectionsProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ConnectionsCtx.Provider value={{ connections, add, has, updateRecruitment, seedDemoOnce }}>{children}</ConnectionsCtx.Provider>
+    <ConnectionsCtx.Provider value={{ connections, add, remove, has, updateRecruitment, seedDemoOnce }}>{children}</ConnectionsCtx.Provider>
   );
 }
 

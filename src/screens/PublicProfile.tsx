@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
+import { useProfile } from "../ProfileContext";
 import { parseBadgeLink } from "../lib/badgeLink";
 
 /**
@@ -12,15 +13,19 @@ export default function PublicProfile() {
   const { hash } = useLocation();
   const { account } = useAccount();
   const { add, has } = useConnections();
+  const { profile } = useProfile();
   const parsed = parseBadgeLink(hash);
-  const [justConnected, setJustConnected] = useState("");
+  // Who was just connected, by id, so opening another badge on the same page doesn't keep the old banner.
+  const [justConnected, setJustConnected] = useState({ id: "", name: "" });
 
-  // A signed-in employer who taps or scans a badge is connected straight away: no "Save" button to find.
-  const autoId = account?.role === "employer" && parsed && !has(parsed.shared.id) ? parsed.shared.id : "";
+  // Anyone with an account (employer or attendee) who taps or scans a badge is connected straight away: no "Save"
+  // button to find. Not for an attendee opening their own badge.
+  const own = account?.role === "attendee" && parsed?.shared.id === profile.id;
+  const autoId = account && parsed && !own && !has(parsed.shared.id) ? parsed.shared.id : "";
   useEffect(() => {
     if (!autoId || !parsed) return;
     add(parsed.shared);
-    setJustConnected(parsed.shared.name);
+    setJustConnected({ id: parsed.shared.id, name: parsed.shared.name });
     navigator.vibrate?.(50);
   }, [autoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -39,11 +44,18 @@ export default function PublicProfile() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <Link to="/employer" className="self-start text-[0.5938rem] text-slate-300 hover:text-white">‹ Connections</Link>
+      {account && (
+        <Link
+          to={account.role === "employer" ? "/employer" : "/connections"}
+          className="self-start text-[0.5938rem] text-slate-300 hover:text-white"
+        >
+          ‹ Connections
+        </Link>
+      )}
 
-      {justConnected && (
+      {justConnected.id && justConnected.id === parsed.shared.id && (
         <p role="status" className="mt-2 rounded-lg bg-green-500/15 px-2 py-1.5 text-center text-[0.625rem] font-bold text-green-400 motion-safe:animate-[pulse_1s_ease-in-out_1]">
-          ✓ Connected with {justConnected}
+          ✓ Connected with {justConnected.name}
         </p>
       )}
 
@@ -75,6 +87,9 @@ export default function PublicProfile() {
         </a>
       )}
 
+      {own ? (
+        <p className="mt-auto pt-3 text-center text-[0.5625rem] text-slate-400">This is your badge.</p>
+      ) : (
       <div className="mt-auto pt-3">
         <button
           type="button"
@@ -87,6 +102,7 @@ export default function PublicProfile() {
           {saved ? "✓ Saved to connections" : "Save connection"}
         </button>
       </div>
+      )}
     </div>
   );
 }

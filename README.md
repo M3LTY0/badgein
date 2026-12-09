@@ -20,6 +20,8 @@ npm run dev          # http://localhost:5173
 - The account is saved in this browser's localStorage (`src/AccountContext.tsx`), one per browser. Each role only sees its own
   screens: attendees get Profile, Badge and Scan, employers get the dashboard. Badge links (`/p`) open for anyone.
 - **Signing out deletes everything saved on that device**, including an employer's saved connections.
+- Scanning a badge or opening a badge link (QR or NFC sticker) **connects automatically** for anyone with an account.
+  Employers see connections in the dashboard; attendees see theirs on **My connections** (from the Badge screen).
 - Employers see an attendee only after **scanning their badge**. An attendee's account lives on their own phone, so it can't
   appear on an employer's screen by itself. To make that automatic, accounts need a server (see the TODO in `AccountContext.tsx`).
 - This is not real security: anyone using the device can use its account.
