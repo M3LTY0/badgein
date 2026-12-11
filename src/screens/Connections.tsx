@@ -32,7 +32,7 @@ export default function Connections() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <Link to="/badge" className="self-start text-[0.5938rem] text-slate-300 hover:text-white">‹ My badge</Link>
+      <Link to="/badge" className="self-start rounded-full border border-line px-3 py-1.5 text-[0.5938rem] font-bold text-white transition hover:bg-chip">‹ Back to my badge</Link>
       <h2 className="mt-2.5 text-[0.875rem] font-extrabold">
         My connections{connections.length > 0 && <span className="text-slate-400"> · {connections.length}</span>}
       </h2>

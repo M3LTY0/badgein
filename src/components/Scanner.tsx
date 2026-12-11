@@ -5,6 +5,8 @@ import { parseBadgeLink, type SharedProfile } from "../lib/badgeLink";
 type Props = {
   /** Called once per valid badge. `encoded` is the raw payload, handy for linking to the profile page. */
   onProfile: (shared: SharedProfile, encoded: string) => void;
+  /** Open the camera straight away instead of waiting for a tap (it still falls back to pasting a link). */
+  autoStart?: boolean;
 };
 
 type CamState = "idle" | "starting" | "scanning" | "denied" | "unsupported";
@@ -12,16 +14,17 @@ type QRDetector = {
   detect: (source: HTMLCanvasElement) => Promise<Array<{ rawValue: string }>>;
 };
 
-/** Paste a badge link to connect. Camera QR scanning is opt-in when the browser supports it. */
-export default function Scanner({ onProfile }: Props) {
+/** Scan a badge QR with the camera (the main way), or paste a badge link (the fallback, one tap away). */
+export default function Scanner({ onProfile, autoStart = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onProfileRef = useRef(onProfile);
   onProfileRef.current = onProfile;
 
-  const [cam, setCam] = useState<CamState>("idle");
+  const [cam, setCam] = useState<CamState>(autoStart ? "starting" : "idle");
   const [error, setError] = useState("");
   const [pasted, setPasted] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
 
   const handleText = (text: string): boolean => {
     const parsed = parseBadgeLink(text);
@@ -135,73 +138,84 @@ export default function Scanner({ onProfile }: Props) {
   }, [cam === "starting" || cam === "scanning"]);
 
   const showCam = cam === "starting" || cam === "scanning";
+  // Pasting is the fallback: one tap away, or shown straight away when the camera can't be used.
+  const showPaste = pasteOpen || cam === "denied" || cam === "unsupported";
 
   return (
     <div className="flex flex-col gap-2">
-      <form
-        className="flex gap-1.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (pasted.trim() && handleText(pasted.trim())) setPasted("");
-        }}
-      >
-        <input
-          aria-label="Badge link"
-          value={pasted}
-          onChange={(e) => setPasted(e.target.value)}
-          placeholder="Paste a badge link"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-2 py-1.5 text-[0.5938rem] text-white outline-none placeholder:text-slate-500"
-        />
-        <button
-          type="submit"
-          className="rounded-lg bg-brand px-2.5 text-[0.5938rem] font-bold text-white hover:brightness-110"
-        >
-          Add
-        </button>
-      </form>
+      {showCam ? (
+        <div>
+          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-line bg-black">
+            <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
+            <canvas ref={canvasRef} className="hidden" />
+            {cam === "scanning" && (
+              <div className="pointer-events-none absolute inset-6 rounded-lg border-2 border-brand/80" aria-hidden />
+            )}
+            {cam === "starting" && (
+              <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-[0.5938rem] text-slate-300">
+                Starting camera…
+              </div>
+            )}
+          </div>
+          <p className="mt-1.5 text-center text-[0.5938rem] font-bold text-white">Point your camera at their badge QR code</p>
+        </div>
+      ) : cam === "unsupported" ? (
+        <p className="rounded-lg border border-line px-3 py-2 text-center text-[0.5625rem] leading-snug text-slate-300">
+          This browser can't use the camera. Paste their badge link below instead.
+        </p>
+      ) : (
+        <>
+          {cam === "denied" && (
+            <p className="text-center text-[0.5625rem] leading-snug text-red-400">
+              Couldn't open the camera. Allow camera access for this site, or paste a badge link below.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => setCam("starting")}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[0.75rem] font-extrabold text-white shadow-lg shadow-brand/30 transition hover:brightness-110"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+              <circle cx="12" cy="13.5" r="3.5" />
+            </svg>
+            {cam === "denied" ? "Try the camera again" : "Scan with camera"}
+          </button>
+        </>
+      )}
 
-      <p
-        role="status"
-        className="min-h-[0.75rem] text-center text-[0.5625rem] text-red-400"
-      >
+      <p role="status" className="min-h-[0.75rem] text-center text-[0.5625rem] text-red-400">
         {error}
       </p>
 
-      {showCam ? (
-        <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-line bg-black">
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            className="h-full w-full object-cover"
+      {showPaste ? (
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pasted.trim() && handleText(pasted.trim())) setPasted("");
+          }}
+        >
+          <input
+            aria-label="Badge link"
+            value={pasted}
+            autoFocus={pasteOpen}
+            onChange={(e) => setPasted(e.target.value)}
+            placeholder="Paste a badge link"
+            className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-2 py-1.5 text-[0.5938rem] text-white outline-none placeholder:text-slate-500"
           />
-          <canvas ref={canvasRef} className="hidden" />
-          {cam === "scanning" && (
-            <div
-              className="pointer-events-none absolute inset-6 rounded-lg border-2 border-brand/80"
-              aria-hidden
-            />
-          )}
-          {cam === "starting" && (
-            <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-[0.5938rem] text-slate-300">
-              Starting camera…
-            </div>
-          )}
-        </div>
+          <button type="submit" className="rounded-lg border border-line px-2.5 text-[0.5938rem] font-bold text-white hover:bg-chip">
+            Add
+          </button>
+        </form>
       ) : (
-        <p className="text-center text-[0.5312rem] text-slate-400">
-          {cam === "denied" && "Camera blocked. Paste a badge link instead."}
-          {cam === "unsupported" && "Camera scanning isn't available here."}
-          {cam === "idle" && (
-            <button
-              type="button"
-              onClick={() => setCam("starting")}
-              className="text-slate-400 underline hover:text-white"
-            >
-              Try camera instead
-            </button>
-          )}
-        </p>
+        <button
+          type="button"
+          onClick={() => setPasteOpen(true)}
+          className="self-center text-[0.5312rem] text-slate-400 underline hover:text-white"
+        >
+          Or paste a badge link instead
+        </button>
       )}
     </div>
   );
