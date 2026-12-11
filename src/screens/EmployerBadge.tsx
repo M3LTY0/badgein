@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { employerBadgeUrl, loadEmployerBadge, saveEmployerBadge, type EmployerBadge as Badge } from "../lib/employerBadge";
+import { registerInbox } from "../lib/recruiterInbox";
 
 const inputCls = "w-full bg-transparent text-[0.6562rem] text-white outline-none placeholder:text-slate-500";
 const SUGGESTIONS = ["Co-op", "Internship", "New grad", "Full-time", "Part-time"];
@@ -25,6 +26,10 @@ export default function EmployerBadge() {
   const timer = useRef(0);
 
   useEffect(() => saveEmployerBadge(badge), [badge]);
+  // Claim this badge's inbox, so attendees who scan it show up on the dashboard.
+  useEffect(() => {
+    void registerInbox(badge.id, badge.secret);
+  }, [badge.id, badge.secret]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   if (!account) return null;
 
@@ -54,7 +59,7 @@ export default function EmployerBadge() {
       <Link to="/employer" className="self-start text-[0.5938rem] text-slate-300 hover:text-white">‹ Dashboard</Link>
       <h2 className="mt-2.5 text-[0.875rem] font-extrabold">My recruiter badge</h2>
       <p className="mt-1 text-[0.5625rem] leading-snug text-slate-300">
-        Attendees scan this to save you to their connections. Show it on your phone, or put it on a sticker for the table.
+        Attendees scan this to save you to their connections, and they show up on your dashboard marked "Scanned you". Show it on your phone, or put it on a sticker for the table.
       </p>
 
       <div className="mt-3 flex flex-col items-center rounded-xl bg-gradient-to-b from-brand-deep to-[#0a2f8a] px-3 pb-3 pt-3">

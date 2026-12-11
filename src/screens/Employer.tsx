@@ -8,6 +8,8 @@ import { lookupSticker, stickerCodeFrom } from "../lib/stickerBadges";
 import { useAccount } from "../AccountContext";
 import { Link } from "react-router-dom";
 import { isEmployerBadge } from "../lib/badgeLink";
+import { hasEmployerBadge, loadEmployerBadge } from "../lib/employerBadge";
+import { readInbox, registerInbox } from "../lib/recruiterInbox";
 
 type Status = RecruitmentStatus;
 type Candidate = {
@@ -15,6 +17,8 @@ type Candidate = {
   key: string;
   name: string; program: string; skills: string; skillList: string[]; certs: string; status: Status;
   resume: string; linkedin: string; notes: string; savedAt: number;
+  /** Came in through the recruiter inbox: they scanned this employer's badge. */
+  scannedYou: boolean;
 };
 
 const FILTERS = ["All", "Software Dev", "Data Analytics", "UX Design"] as const;
@@ -39,14 +43,40 @@ const pill = (s: Status) =>
 
 export default function Employer() {
   const { account } = useAccount();
-  const { connections, add, updateRecruitment, seedDemoOnce } = useConnections();
+  const { connections, add, updateRecruitment } = useConnections();
   const [scanning, setScanning] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [skill, setSkill] = useState("");
   const [selected, setSelected] = useState("");
 
-  // First visit on this device: show the sample connections so the list isn't empty at the booth.
-  useEffect(seedDemoOnce, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Attendees who scanned this employer's recruiter badge (supabase/recruiter-inbox.sql): checked every 10 seconds
+  // while the dashboard is open. Only once the employer has a badge, since nobody can scan one before that.
+  useEffect(() => {
+    if (!hasEmployerBadge()) return;
+    const badge = loadEmployerBadge();
+    const seen = new Set<string>();
+    let registered = false;
+    let stopped = false;
+    const check = async () => {
+      if (!registered) registered = await registerInbox(badge.id, badge.secret);
+      if (!registered || stopped) return;
+      const scans = await readInbox(badge.id, badge.secret);
+      if (!scans || stopped) return;
+      // Oldest first, so the newest ends up at the top of the list.
+      for (const { shared, scannedAt } of [...scans].reverse()) {
+        const key = `${shared.id}|${scannedAt}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        add({ ...shared, scannedYou: true, savedAt: scannedAt });
+      }
+    };
+    void check();
+    const timer = window.setInterval(check, 10_000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Close the scan dialog with Escape.
   useEffect(() => {
@@ -67,6 +97,7 @@ export default function Employer() {
       status: c.status ?? "New",
       notes: c.notes ?? "",
       savedAt: c.savedAt,
+      scannedYou: !!c.scannedYou,
       resume: c.resume,
       linkedin: c.linkedin,
     }));
@@ -193,7 +224,12 @@ export default function Employer() {
                       c.key === current?.key ? "bg-[#12306a]" : "hover:bg-chip/60"
                     }`}
                   >
-                    <td className="px-2 py-1.5 font-bold">{c.name}</td>
+                    <td className="px-2 py-1.5 font-bold">
+                      {c.name}
+                      {c.scannedYou && (
+                        <span className="ml-1 whitespace-nowrap rounded bg-emerald-100 px-1 py-px text-[0.5rem] font-bold text-emerald-700">Scanned you</span>
+                      )}
+                    </td>
                     <td className="px-2 py-1.5">{c.program}</td>
                     <td className="px-2 py-1.5">{c.skills}</td>
                     <td className="px-2 py-1.5">
@@ -208,7 +244,7 @@ export default function Employer() {
           <aside className="flex flex-col rounded-lg border border-line p-2.5">
             <h2 className="text-[12px] font-extrabold">{current.name}</h2>
             <p className="mt-1.5 text-[9.5px] text-slate-400">{current.program}</p>
-            <p className="mt-0.5 text-[9px] text-slate-500">Scanned {scannedAgo(current.savedAt)}</p>
+            <p className="mt-0.5 text-[9px] text-slate-500">{current.scannedYou ? "Scanned your badge" : "Scanned"} {scannedAgo(current.savedAt)}</p>
             <p className="mt-3 text-[9.5px] text-slate-400">Certifications</p>
             <p className="mt-1.5 text-[9px] text-slate-300">{current.certs}</p>
             <p className="mt-3 text-[9.5px] text-slate-400">Skills</p>
