@@ -3,10 +3,20 @@ import { useEffect, useRef, useState } from "react";
 type State = { kind: "idle" } | { kind: "saving" } | { kind: "ready"; url: string } | { kind: "error"; text: string };
 
 /**
- * For browsers without Web NFC (Samsung Internet, Firefox, any iPhone): make the sticker link here, then write it
- * with an NFC app such as NFC Tools. `getUrl` saves the badge and returns the link; it runs once per badge.
+ * Make the sticker link here and copy it into an NFC app such as NFC Tools. Always offered; it's the only way to
+ * write on browsers without Web NFC (Samsung Internet, Firefox, any iPhone). `getUrl` saves the badge and returns
+ * the link (the station shares one link per badge between this and the in-browser writer).
  */
-export default function StickerLinkCopy({ getUrl, name }: { getUrl: () => Promise<string>; name: string }) {
+export default function StickerLinkCopy({
+  getUrl,
+  name,
+  canWriteHere,
+}: {
+  getUrl: () => Promise<string>;
+  name: string;
+  /** This browser can also write the sticker itself, so this box is the alternative, not the only way. */
+  canWriteHere: boolean;
+}) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -36,7 +46,9 @@ export default function StickerLinkCopy({ getUrl, name }: { getUrl: () => Promis
 
   return (
     <div className="rounded-lg border border-line p-2 text-left">
-      <p className="text-[0.625rem] font-bold text-white">Sticker link for {name || "this badge"}</p>
+      <p className="text-[0.625rem] font-bold text-white">
+        {canWriteHere ? "Or copy the link for NFC Tools" : `Sticker link for ${name || "this badge"}`}
+      </p>
 
       {state.kind === "ready" ? (
         <>
@@ -61,7 +73,7 @@ export default function StickerLinkCopy({ getUrl, name }: { getUrl: () => Promis
           </div>
           <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-[0.5312rem] leading-snug text-slate-300">
             <li>Open <b className="text-white">NFC Tools</b> → <b className="text-white">Write</b> → <b className="text-white">Add a record</b> → <b className="text-white">URL / URI</b>.</li>
-            <li>Paste the link (keep the https:// choice) and tap <b className="text-white">OK</b>.</li>
+            <li>Paste the link and tap <b className="text-white">OK</b>. If the app already shows <b className="text-white">https://</b> in front, delete it from what you pasted so it isn't there twice.</li>
             <li>Tap <b className="text-white">Write</b> and hold the sticker to the phone.</li>
             <li>To lock it once it works: <b className="text-white">Other</b> → <b className="text-white">Lock tag</b>. Can't be undone.</li>
           </ol>
@@ -69,15 +81,19 @@ export default function StickerLinkCopy({ getUrl, name }: { getUrl: () => Promis
       ) : (
         <>
           <p className="mt-0.5 text-[0.5rem] leading-snug text-slate-400">
-            This browser can't write stickers itself. Make the link here, then write it with the NFC Tools app.
+            {canWriteHere
+              ? "For writing with the NFC Tools app instead, or on another phone."
+              : "Make the link here, then write it with the NFC Tools app."}
           </p>
           <button
             type="button"
             disabled={state.kind === "saving"}
             onClick={create}
-            className="mt-2 w-full rounded-lg bg-brand py-2 text-[0.625rem] font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+            className={`mt-2 w-full rounded-lg py-2 text-[0.625rem] font-bold text-white transition disabled:opacity-60 ${
+              canWriteHere ? "border border-line hover:bg-chip" : "bg-brand hover:brightness-110"
+            }`}
           >
-            {state.kind === "saving" ? "Saving the badge…" : "Make sticker link"}
+            {state.kind === "saving" ? "Saving the badge…" : canWriteHere ? "Copy sticker link" : "Make sticker link"}
           </button>
           {state.kind === "error" && <p role="alert" className="mt-1.5 text-[0.5312rem] leading-snug text-red-400">{state.text}</p>}
         </>
