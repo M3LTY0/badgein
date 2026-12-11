@@ -6,6 +6,8 @@ import { exportCandidatesCsv } from "../lib/exportCandidates";
 import { parseBadgeLink, programGroup, type SharedProfile } from "../lib/badgeLink";
 import { lookupSticker, stickerCodeFrom } from "../lib/stickerBadges";
 import { useAccount } from "../AccountContext";
+import { Link } from "react-router-dom";
+import { isEmployerBadge } from "../lib/badgeLink";
 
 type Status = RecruitmentStatus;
 type Candidate = {
@@ -55,7 +57,7 @@ export default function Employer() {
   }, [scanning]);
 
   const all = useMemo<Candidate[]>(() => {
-    const scanned: Candidate[] = connections.map((c) => ({
+    const scanned: Candidate[] = connections.filter((c) => !isEmployerBadge(c)).map((c) => ({
       key: c.id,
       name: c.name,
       program: programGroup(c.program),
@@ -111,6 +113,13 @@ export default function Employer() {
             >
               Export CSV
             </button>
+            <Link
+              to="/employer/badge"
+              title="Your own badge, for attendees to scan"
+              className="rounded-full border border-line px-3 py-1 text-[9px] font-bold text-white hover:bg-chip"
+            >
+              My badge
+            </Link>
             <button
               onClick={() => setScanning(true)}
               className="rounded-full bg-brand px-3 py-1 text-[9px] font-bold text-white hover:brightness-110"

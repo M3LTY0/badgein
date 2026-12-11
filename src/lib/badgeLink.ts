@@ -4,12 +4,20 @@ import type { ProfileData } from "../ProfileContext";
 export type SharedProfile = {
   id: string;
   name: string;
+  /** Attendees: program of study. Employers: their job title. */
   program: string;
+  /** Attendees: skills. Employers: what they're hiring for. */
   skills: string[];
   certs: string[];
   resume: string;
   linkedin: string;
+  /** "employer" for a recruiter's badge. Missing on attendee badges (including every badge made before this). */
+  kind?: "employer";
+  /** Employers: company. */
+  org?: string;
 };
+
+export const isEmployerBadge = (p: Pick<SharedProfile, "kind">) => p.kind === "employer";
 
 // TODO(backend): today the badge link carries the profile itself (base64 in the URL hash), so scanning works
 // with no server. Once there is an API, encode only `${origin}/p/<id>` and fetch the profile by id instead.
@@ -58,7 +66,8 @@ export function buildShared(p: ProfileData): SharedProfile {
 
 /** The hash payload (compact keys keep the QR code less dense). */
 export function encodeShared(s: SharedProfile): string {
-  return toB64(JSON.stringify({ i: s.id, n: s.name, p: s.program, s: s.skills, c: s.certs, r: s.resume, l: s.linkedin }));
+  const employer = s.kind === "employer" ? { k: "e", o: s.org ?? "" } : {}; // attendee links stay as they were
+  return toB64(JSON.stringify({ i: s.id, n: s.name, p: s.program, s: s.skills, c: s.certs, r: s.resume, l: s.linkedin, ...employer }));
 }
 
 /**
@@ -107,6 +116,7 @@ export function decodeShared(encoded: string): SharedProfile | null {
       certs: strList(o.c),
       resume: str(o.r),
       linkedin: normalizeLinkedin(str(o.l)),
+      ...(o.k === "e" ? { kind: "employer" as const, org: str(o.o) } : {}),
     };
     return shared.id && shared.name ? shared : null;
   } catch {

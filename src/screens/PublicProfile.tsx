@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
-import { parseBadgeLink } from "../lib/badgeLink";
+import { isEmployerBadge, parseBadgeLink } from "../lib/badgeLink";
 
 /**
  * What opens when someone scans a badge with their phone's own camera, taps a badge's NFC sticker (on iPhone this
@@ -40,6 +40,7 @@ export default function PublicProfile() {
   }
 
   const p = parsed.shared;
+  const employer = isEmployerBadge(p);
   const saved = has(p.id);
 
   return (
@@ -60,21 +61,36 @@ export default function PublicProfile() {
       )}
 
       <div className="mt-3">
+        {employer && <p className="mb-1 inline-block rounded-full bg-brand/20 px-2 py-0.5 text-[0.5rem] font-bold text-brand">Recruiter</p>}
         <h2 className="text-[0.875rem] font-extrabold leading-tight">{p.name}</h2>
-        {p.program && <p className="mt-0.5 text-[0.5938rem] text-slate-300">{p.program}</p>}
+        {employer ? (
+          <p className="mt-0.5 text-[0.5938rem] text-slate-300">{[p.program, p.org].filter(Boolean).join(" · ")}</p>
+        ) : (
+          p.program && <p className="mt-0.5 text-[0.5938rem] text-slate-300">{p.program}</p>
+        )}
       </div>
 
-      <Section title="Skills">
-        {p.skills.length ? <Chips items={p.skills} /> : <Empty />}
-      </Section>
-      <Section title="Certifications">
-        {p.certs.length ? <Chips items={p.certs} /> : <Empty />}
-      </Section>
+      {employer ? (
+        p.skills.length > 0 && (
+          <Section title="Hiring for">
+            <Chips items={p.skills} />
+          </Section>
+        )
+      ) : (
+        <>
+          <Section title="Skills">
+            {p.skills.length ? <Chips items={p.skills} /> : <Empty />}
+          </Section>
+          <Section title="Certifications">
+            {p.certs.length ? <Chips items={p.certs} /> : <Empty />}
+          </Section>
 
-      {/* TODO(backend): resume is only a file name for now. Upload the PDF to storage and link to it here. */}
-      <Section title="Resume">
-        {p.resume ? <p className="truncate text-[0.5938rem] text-white">📄 {p.resume}</p> : <Empty />}
-      </Section>
+          {/* TODO(backend): resume is only a file name for now. Upload the PDF to storage and link to it here. */}
+          <Section title="Resume">
+            {p.resume ? <p className="truncate text-[0.5938rem] text-white">📄 {p.resume}</p> : <Empty />}
+          </Section>
+        </>
+      )}
 
       {p.linkedin && (
         <a
