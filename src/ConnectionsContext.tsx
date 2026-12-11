@@ -10,11 +10,10 @@ type Ctx = {
   remove: (id: string) => void;
   has: (id: string) => boolean;
   updateRecruitment: (id: string, changes: { status?: RecruitmentStatus; notes?: string }) => void;
-  /** Fill an empty list with the sample connections, once per device (until the demo is reset). */
 };
 
 export const CONNECTIONS_KEY = "badgein.connections";
-/** Set once the sample connections have been offered, so deleting them all doesn't bring them back. */
+/** Older versions set this after adding sample connections. Kept so signing out still clears it. */
 export const DEMO_SEEDED_KEY = "badgein.demoSeeded";
 const STORAGE_KEY = CONNECTIONS_KEY;
 
