@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Scanner from "../components/Scanner";
 import StickerLinkCopy from "../components/StickerLinkCopy";
 import StickerWriter from "../components/StickerWriter";
@@ -17,6 +17,18 @@ type Access = "checking" | "signed-out" | "not-maker" | "maker";
 export default function Maker() {
   const [access, setAccess] = useState<Access>("checking");
   const [badge, setBadge] = useState<{ name: string; encoded: string } | null>(null);
+  // One sticker link per scanned badge, shared by the NFC writer and the copy box, so using both doesn't save twice.
+  const getUrl = useMemo(() => {
+    if (!badge) return () => Promise.reject(new Error("No badge scanned."));
+    let link: Promise<string> | null = null;
+    return () => {
+      link ??= createStickerLink(badge.encoded).catch((err) => {
+        link = null; // let a retry try again
+        throw err;
+      });
+      return link;
+    };
+  }, [badge]);
 
   useEffect(() => {
     const check = () =>
@@ -58,14 +70,21 @@ export default function Maker() {
         </div>
       )}
 
+      {/* No Web NFC here (Samsung Internet, Firefox, iPhone): say so, but the copy-link route below still works. */}
+      {access === "maker" && !nfcSupported() && (
+        <p className="mb-2 rounded-lg border border-yellow-300/40 bg-yellow-300/10 p-2 text-[0.5625rem] leading-snug text-yellow-100">
+          <b>This browser can't write stickers itself.</b> That needs Chrome on an Android phone with NFC on. You can still
+          make the sticker link here and write it with the NFC Tools app.
+        </p>
+      )}
+
       {access === "maker" && (
         badge ? (
           <>
-            {nfcSupported() ? (
-              <StickerWriter key={badge.encoded} getUrl={() => createStickerLink(badge.encoded)} name={badge.name} />
-            ) : (
-              <StickerLinkCopy key={badge.encoded} getUrl={() => createStickerLink(badge.encoded)} name={badge.name} />
-            )}
+            {nfcSupported() && <StickerWriter key={badge.encoded} getUrl={getUrl} name={badge.name} />}
+            <div className={nfcSupported() ? "mt-2" : ""}>
+              <StickerLinkCopy key={badge.encoded} getUrl={getUrl} name={badge.name} canWriteHere={nfcSupported()} />
+            </div>
             <button type="button" onClick={() => setBadge(null)} className="mt-2 w-full text-[0.625rem] font-bold text-brand underline">
               Scan the next badge
             </button>
@@ -74,7 +93,6 @@ export default function Maker() {
           <>
             <p className="mb-2 text-[0.5938rem] leading-snug text-slate-300">
               Scan the attendee's badge QR (on their phone), then write it to a blank sticker.
-              {!nfcSupported() && " This browser can't write stickers, so you'll copy the link into the NFC Tools app (or open this page in Chrome on Android)."}
             </p>
             <Scanner onProfile={(shared, encoded) => setBadge({ name: shared.name, encoded })} />
           </>
