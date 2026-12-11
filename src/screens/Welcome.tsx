@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Navigate } from "react-router-dom";
 import { homeFor, useAccount, type Role } from "../AccountContext";
 import { useProfile } from "../ProfileContext";
+import { loadPending, pendingLabel } from "../lib/pendingConnections";
 import { supabase } from "../lib/supabase";
 
 const inputCls = "w-full bg-transparent text-[0.6562rem] text-white outline-none placeholder:text-slate-500";
@@ -29,6 +30,8 @@ export default function Welcome() {
   const [name, setName] = useState("");
   const [org, setOrg] = useState("");
   const [error, setError] = useState("");
+  // Came here from "Save connection" on someone's badge.
+  const [saving] = useState(() => pendingLabel(loadPending()));
 
   // Coming back from LinkedIn: create the local attendee account from the LinkedIn name.
   useEffect(() => {
@@ -47,7 +50,10 @@ export default function Welcome() {
 
   // Someone who is already signed in just gets sent home. Someone who has just signed up lands on the profile screen
   // to fill it in (attendees) or on the dashboard (employers).
-  if (account) return <Navigate to={justCreated.current && account.role === "attendee" ? "/profile" : homeFor(account.role)} replace />;
+  if (account) {
+    const to = justCreated.current && account.role === "attendee" ? "/profile" : homeFor(account.role);
+    return <Navigate to={to} replace state={justCreated.current && saving ? { savedName: saving } : undefined} />;
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -62,6 +68,14 @@ export default function Welcome() {
 
   return (
     <form onSubmit={submit} className="flex flex-1 flex-col" noValidate>
+      {saving && (
+        <div role="status" className="mb-3 rounded-xl border border-brand/40 bg-brand/15 px-3 py-2.5">
+          <p className="text-[0.6875rem] font-extrabold text-white">One step to save {saving}</p>
+          <p className="mt-0.5 text-[0.5625rem] leading-snug text-slate-200">
+            Create your account and they'll be waiting {role === "employer" ? "on your dashboard" : "in My connections"}.
+          </p>
+        </div>
+      )}
       <h2 className="text-[0.875rem] font-extrabold">Create your account</h2>
       <p className="mb-3 mt-1 text-[0.5625rem] text-slate-300">Saved on this device only. No password needed.</p>
 

@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
 import { myInbox, readInbox, registerInbox } from "../lib/badgeInbox";
+import { loadPending, sendPending } from "../lib/pendingConnections";
 
 /**
  * Picks up everyone who scanned this person's badge (lib/badgeInbox.ts) and adds them to their connections, marked
@@ -16,6 +18,16 @@ export default function InboxSync() {
   const latest = useRef({ account, profile, add });
   latest.current = { account, profile, add };
   const who = account ? `${account.role}:${account.createdAt}` : "";
+  const { pathname } = useLocation();
+
+  // People saved before this person had an account get their badge too, once there's one to send: an attendee's after
+  // they've filled in the profile form (so it isn't just a name), a recruiter's straight away. Rechecked on every
+  // screen change; each is tried up to 3 times.
+  useEffect(() => {
+    if (!who || pathname === "/welcome" || pathname === "/profile" || !loadPending().length) return;
+    const me = myInbox(latest.current.account, latest.current.profile, { create: true });
+    if (me) void sendPending(me);
+  }, [who, pathname]);
 
   useEffect(() => {
     if (!who) return;

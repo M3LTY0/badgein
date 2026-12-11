@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
 import { isEmployerBadge, parseBadgeLink } from "../lib/badgeLink";
 import { myInbox, sendMyBadge } from "../lib/badgeInbox";
 import { hasEmployerBadge, loadEmployerBadge } from "../lib/employerBadge";
+import { addPending } from "../lib/pendingConnections";
 
 /**
  * What opens when someone scans a badge with their phone's own camera, taps a badge's NFC sticker (on iPhone this
@@ -13,6 +14,7 @@ import { hasEmployerBadge, loadEmployerBadge } from "../lib/employerBadge";
  */
 export default function PublicProfile() {
   const { hash, state } = useLocation();
+  const navigate = useNavigate();
   // Opened from My connections (not a scan): look, but don't send anything.
   const fromList = (state as { fromList?: boolean } | null)?.fromList === true;
   const { account } = useAccount();
@@ -154,16 +156,34 @@ export default function PublicProfile() {
         <p className="mt-auto pt-3 text-center text-[0.5625rem] text-slate-400">This is your badge.</p>
       ) : (
       <div className="mt-auto pt-3">
-        <button
-          type="button"
-          disabled={saved}
-          onClick={() => add(p)}
-          className={`w-full rounded-lg py-2.5 text-[0.6875rem] font-bold transition ${
-            saved ? "border border-line text-green-400" : "bg-brand text-white hover:brightness-110"
-          }`}
-        >
-          {saved ? "✓ Saved to connections" : "Save connection"}
-        </button>
+        {account ? (
+          <button
+            type="button"
+            disabled={saved}
+            onClick={() => add(p)}
+            className={`w-full rounded-lg py-2.5 text-[0.6875rem] font-bold transition ${
+              saved ? "border border-line text-green-400" : "bg-brand text-white hover:brightness-110"
+            }`}
+          >
+            {saved ? "✓ Saved to connections" : "Save connection"}
+          </button>
+        ) : (
+          <>
+            {/* No account yet: save them now (kept through sign-up), then make the account. */}
+            <button
+              type="button"
+              onClick={() => {
+                add(p);
+                addPending({ id: p.id, name: p.name });
+                navigate("/welcome");
+              }}
+              className="w-full rounded-lg bg-brand py-2.5 text-[0.6875rem] font-bold text-white transition hover:brightness-110"
+            >
+              Save connection
+            </button>
+            <p className="mt-1.5 text-center text-[0.5312rem] text-slate-400">You'll make a quick account first. Just your name, no password.</p>
+          </>
+        )}
       </div>
       )}
     </div>
