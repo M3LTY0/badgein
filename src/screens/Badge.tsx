@@ -5,10 +5,7 @@ import Avatar from "../components/Avatar";
 import EmergexButton from "../components/EmergexButton";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
-import { badgeUrl, normalizeLinkedin } from "../lib/badgeLink";
-
-/** A QR code can hold about 2,300 characters at this error-correction level; past that it can't be drawn at all. */
-const MAX_QR_LENGTH = 2300;
+import { badgeUrl, MAX_QR_LENGTH, normalizeLinkedin } from "../lib/badgeLink";
 
 export default function Badge() {
   const { profile } = useProfile();

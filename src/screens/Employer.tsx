@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import Scanner from "../components/Scanner";
 import { nfcErrorMessage, nfcSupported, scanBadgeStickers } from "../lib/nfc";
 import { useConnections, type RecruitmentStatus } from "../ConnectionsContext";
 import { exportCandidatesCsv } from "../lib/exportCandidates";
-import { parseBadgeLink, programGroup, type SharedProfile } from "../lib/badgeLink";
+import { badgeUrlFor, encodeShared, MAX_QR_LENGTH, parseBadgeLink, programGroup, type SharedProfile } from "../lib/badgeLink";
 import { lookupSticker, stickerCodeFrom } from "../lib/stickerBadges";
 import { useAccount } from "../AccountContext";
 import { Link } from "react-router-dom";
@@ -47,16 +48,23 @@ export default function Employer() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [skill, setSkill] = useState("");
   const [selected, setSelected] = useState("");
+  // The candidate whose badge QR is showing, so another recruiter can scan them in.
+  const [sharing, setSharing] = useState<SharedProfile | null>(null);
+  const detailRef = useRef<HTMLElement>(null);
 
   // Attendees and recruiters who scanned this employer's badge arrive through components/InboxSync.tsx.
 
-  // Close the scan dialog with Escape.
+  // Close the scan and share dialogs with Escape.
   useEffect(() => {
-    if (!scanning) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setScanning(false);
+    if (!scanning && !sharing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setScanning(false);
+      setSharing(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [scanning]);
+  }, [scanning, sharing]);
 
   const all = useMemo<Candidate[]>(() => {
     const scanned: Candidate[] = connections.filter((c) => !isEmployerBadge(c)).map((c) => ({
@@ -98,6 +106,11 @@ export default function Employer() {
     setSkill("");
   };
   const set = (s: Status) => current && updateRecruitment(current.key, { status: s });
+  // The candidate's own badge, exactly as they shared it: never this recruiter's notes or status.
+  const shareCandidate = (id: string) => {
+    const c = connections.find((x) => x.id === id);
+    if (c) setSharing({ id: c.id, name: c.name, program: c.program, skills: c.skills, certs: c.certs, resume: c.resume, linkedin: c.linkedin });
+  };
 
   const stats = [
     { n: rows.length, label: "Connections" },
@@ -199,7 +212,11 @@ export default function Employer() {
                 {rows.map((c) => (
                   <tr
                     key={c.key}
-                    onClick={() => setSelected(c.key)}
+                    onClick={() => {
+                      setSelected(c.key);
+                      // Phones: the details sit under the table, so bring them into view.
+                      if (window.matchMedia("(max-width: 767px)").matches) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
                     className={`cursor-pointer border-b border-line ${
                       c.key === current?.key ? "bg-[#12306a]" : "hover:bg-chip/60"
                     }`}
@@ -221,10 +238,17 @@ export default function Employer() {
             </table>
           </div>
 
-          <aside className="flex flex-col rounded-lg border border-line p-2.5">
+          <aside ref={detailRef} className="flex scroll-mt-2 flex-col rounded-lg border border-line p-2.5">
             <h2 className="text-[12px] font-extrabold">{current.name}</h2>
             <p className="mt-1.5 text-[9.5px] text-slate-400">{current.program}</p>
             <p className="mt-0.5 text-[9px] text-slate-500">{current.scannedYou ? "Scanned your badge" : "Scanned"} {scannedAgo(current.savedAt)}</p>
+            <button
+              type="button"
+              onClick={() => shareCandidate(current.key)}
+              className="mt-2 rounded-lg border border-brand py-2 text-[10px] font-bold text-brand transition hover:bg-brand/10"
+            >
+              Share via QR code
+            </button>
             <p className="mt-3 text-[9.5px] text-slate-400">Certifications</p>
             <p className="mt-1.5 text-[9px] text-slate-300">{current.certs}</p>
             <p className="mt-3 text-[9.5px] text-slate-400">Skills</p>
@@ -315,6 +339,27 @@ export default function Employer() {
       )}
     </main>
 
+    {sharing && (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Share ${sharing.name}`}
+        onClick={() => setSharing(null)}
+      >
+        <div
+          className="employer-scale w-[260px] rounded-xl border border-line bg-phone p-3"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="truncate text-[12px] font-extrabold">Share {sharing.name}</h2>
+            <button onClick={() => setSharing(null)} aria-label="Close" className="text-[14px] leading-none text-slate-300 hover:text-white">×</button>
+          </div>
+          <ShareQr shared={sharing} />
+        </div>
+      </div>
+    )}
+
     {scanning && (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
@@ -336,6 +381,37 @@ export default function Employer() {
         </div>
       </div>
     )}
+    </>
+  );
+}
+
+/** A candidate's standard badge QR: another recruiter scans it like the candidate's own badge. */
+function ShareQr({ shared }: { shared: SharedProfile }) {
+  const url = badgeUrlFor(encodeShared(shared));
+  return (
+    <>
+      <div className="mx-auto w-fit rounded-lg bg-white p-2">
+        {url.length > MAX_QR_LENGTH ? (
+          <p role="alert" className="flex h-[200px] w-[200px] items-center justify-center p-3 text-center text-[10px] font-medium leading-snug text-[#0a3aa8]">
+            Too much on this badge to fit in a QR code.
+          </p>
+        ) : (
+          <QRCodeSVG
+            value={url}
+            size={200}
+            level="M"
+            fgColor="#0a3aa8"
+            bgColor="#ffffff"
+            marginSize={0}
+            role="img"
+            aria-label={`${shared.name}'s badge QR code`}
+          />
+        )}
+      </div>
+      <p className="mt-2 text-center text-[9.5px] leading-snug text-slate-300">
+        Another recruiter scans this with Scan badge in badgeIn, or their phone camera, to add {shared.name}. Your notes
+        and status aren't included.
+      </p>
     </>
   );
 }
