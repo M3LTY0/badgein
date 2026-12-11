@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { SharedProfile } from "./lib/badgeLink";
+import { normalizeLinkedin, type SharedProfile } from "./lib/badgeLink";
 
 export type RecruitmentStatus = "New" | "Interested" | "Follow up" | "Not interested";
 /** `scannedYou`: this attendee scanned the employer's recruiter badge (arrived through the recruiter inbox). */
@@ -26,6 +26,8 @@ function load(): Connection[] {
       ? parsed.filter(
           (c): c is Connection => c && typeof c === "object" && typeof c.id === "string" && typeof c.savedAt === "number" && !c.id.startsWith("demo-"),
         )
+        // Links saved before LinkedIn links were checked: drop any that aren't a real-looking profile.
+        .map((c) => ({ ...c, linkedin: normalizeLinkedin(typeof c.linkedin === "string" ? c.linkedin : "") }))
       : [];
   } catch {
     return [];

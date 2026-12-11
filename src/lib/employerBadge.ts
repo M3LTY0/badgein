@@ -12,7 +12,7 @@ export type EmployerBadge = { id: string; title: string; linkedin: string; hirin
 const MAX = 80;
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
-const newSecret = () =>
+export const newSecret = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
     : Array.from({ length: 4 }, () => Math.random().toString(36).slice(2)).join("");

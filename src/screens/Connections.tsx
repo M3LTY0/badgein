@@ -68,11 +68,14 @@ export default function Connections() {
               <li key={c.id} className="rounded-lg border border-line p-2">
                 <div className="flex items-start gap-2">
                   <Avatar name={c.name} size={2} className="shrink-0" />
-                  <Link to={`/p#d=${encodeShared(c)}`} className="min-w-0 flex-1">
+                  <Link to={`/p#d=${encodeShared(c)}`} state={{ fromList: true }} className="min-w-0 flex-1">
                     <p className="truncate text-[0.6875rem] font-bold text-white">
                       {c.name}
                       {isEmployerBadge(c) && (
                         <span className="ml-1 rounded-full bg-brand/20 px-1.5 py-px align-middle text-[0.4375rem] font-bold text-brand">Recruiter</span>
+                      )}
+                      {c.scannedYou && (
+                        <span className="ml-1 rounded-full bg-emerald-100 px-1.5 py-px align-middle text-[0.4375rem] font-bold text-emerald-700">Scanned you</span>
                       )}
                     </p>
                     {isEmployerBadge(c) ? (

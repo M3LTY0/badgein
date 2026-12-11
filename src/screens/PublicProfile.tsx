@@ -3,15 +3,18 @@ import { Link, useLocation } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
-import { buildShared, encodeShared, isEmployerBadge, parseBadgeLink } from "../lib/badgeLink";
-import { sendToRecruiter } from "../lib/recruiterInbox";
+import { isEmployerBadge, parseBadgeLink } from "../lib/badgeLink";
+import { myInbox, sendMyBadge } from "../lib/badgeInbox";
+import { hasEmployerBadge, loadEmployerBadge } from "../lib/employerBadge";
 
 /**
  * What opens when someone scans a badge with their phone's own camera, taps a badge's NFC sticker (on iPhone this
  * always opens in Safari), or after an in-app scan.
  */
 export default function PublicProfile() {
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
+  // Opened from My connections (not a scan): look, but don't send anything.
+  const fromList = (state as { fromList?: boolean } | null)?.fromList === true;
   const { account } = useAccount();
   const { add, has } = useConnections();
   const { profile } = useProfile();
@@ -20,8 +23,10 @@ export default function PublicProfile() {
   const [justConnected, setJustConnected] = useState({ id: "", name: "" });
 
   // Anyone with an account (employer or attendee) who taps or scans a badge is connected straight away: no "Save"
-  // button to find. Not for an attendee opening their own badge.
-  const own = account?.role === "attendee" && parsed?.shared.id === profile.id;
+  // button to find. Not for someone opening their own badge.
+  const myId =
+    account?.role === "attendee" ? profile.id : account?.role === "employer" && hasEmployerBadge() ? loadEmployerBadge().id : "";
+  const own = !!parsed && !!myId && parsed.shared.id === myId;
   const autoId = account && parsed && !own && !has(parsed.shared.id) ? parsed.shared.id : "";
   useEffect(() => {
     if (!autoId || !parsed) return;
@@ -30,19 +35,20 @@ export default function PublicProfile() {
     navigator.vibrate?.(50);
   }, [autoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // An attendee who opens a recruiter's badge sends their own badge (what their QR shares) to that recruiter's
-  // dashboard (supabase/recruiter-inbox.sql). Once per badge per visit; sending again only refreshes it.
-  const recruiterId =
-    account?.role === "attendee" && profile.name && parsed && isEmployerBadge(parsed.shared) ? parsed.shared.id : "";
+  // Two-way: whoever opens a badge (attendee or recruiter) sends their own badge to its owner, who gets them too
+  // (lib/badgeInbox.ts). Once per badge per visit; sending again only refreshes it.
+  const targetId = account && parsed && !own && !fromList ? parsed.shared.id : "";
   const sentTo = useRef("");
   const [sharedWith, setSharedWith] = useState("");
   useEffect(() => {
-    if (!recruiterId || sentTo.current === recruiterId) return;
-    sentTo.current = recruiterId;
-    void sendToRecruiter(recruiterId, profile.id, encodeShared(buildShared(profile))).then((ok) => {
-      if (ok) setSharedWith(recruiterId);
+    if (!targetId || sentTo.current === targetId) return;
+    const me = myInbox(account, profile, { create: true });
+    if (!me) return;
+    sentTo.current = targetId;
+    void sendMyBadge(targetId, me).then((ok) => {
+      if (ok) setSharedWith(targetId);
     });
-  }, [recruiterId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [targetId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!parsed) {
     return (

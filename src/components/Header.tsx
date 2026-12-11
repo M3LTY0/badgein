@@ -33,7 +33,7 @@ export default function Header() {
     <header className="flex items-center justify-between gap-[8px] px-[12px] py-[10px]">
       <NavLink
         to="/"
-        className="flex select-none items-baseline gap-[8px] [-webkit-touch-callout:none]"
+        className="flex flex-none select-none items-baseline gap-[8px] whitespace-nowrap [-webkit-touch-callout:none]"
         onPointerDown={startHold}
         onPointerUp={endHold}
         onPointerLeave={endHold}

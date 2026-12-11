@@ -5,7 +5,7 @@ import Avatar from "../components/Avatar";
 import EmergexButton from "../components/EmergexButton";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
-import { badgeUrl } from "../lib/badgeLink";
+import { badgeUrl, normalizeLinkedin } from "../lib/badgeLink";
 
 /** A QR code can hold about 2,300 characters at this error-correction level; past that it can't be drawn at all. */
 const MAX_QR_LENGTH = 2300;
@@ -20,7 +20,7 @@ export default function Badge() {
   // TODO(logic): the event name ("Career Fair 2026") is hardcoded below; take it from the event the user checked in to.
   const programShort = profile.program.split(",")[0].trim();
   const { share } = profile;
-  const shared = ["Skills", share.certs && "Certifications", share.resume && profile.resume && "Resume", share.linkedin && profile.linkedin && "LinkedIn"]
+  const shared = ["Skills", share.certs && "Certifications", share.resume && profile.resume && "Resume", share.linkedin && normalizeLinkedin(profile.linkedin) && "LinkedIn"]
     .filter(Boolean)
     .join(" · ");
 

@@ -60,13 +60,22 @@ If the API is missing, slow or failing, the app falls back to keyword matching a
 There are no sample candidates any more: the employer list starts empty, and any samples left on a device from
 earlier versions are dropped. **Hold the logo for a second** to reset a device: it clears everything saved on it.
 
-## Recruiter inbox
+## Two-way connections
 
-When an attendee scans or taps a recruiter badge, their phone also sends their own badge (what their QR shares) to
-that recruiter, and it appears on the recruiter's dashboard marked "Scanned you" within about 10 seconds. Each
-recruiter badge has a private secret that stays on the recruiter's phone and is needed to read its inbox. One-time
-setup: run `supabase/recruiter-inbox.sql` in the Supabase SQL Editor. Recruiters who made their badge before this
-just open the dashboard or **My badge** once.
+When someone with an account opens a badge (phone camera, sticker, link, or the in-app scanner), their own badge is
+also sent to that badge's owner, who gets them too, marked "Scanned you". It works for attendees and recruiters alike,
+either way round; recruiters see each other under "Recruiters you've met" on the dashboard. Every badge has an inbox in
+Supabase, and the owner's phone holds a private secret (never in the QR) that is needed to read it. The app checks for
+new arrivals every 10 seconds while it's open (`src/components/InboxSync.tsx`, `src/lib/badgeInbox.ts`). One-time
+setup: run `supabase/recruiter-inbox.sql` in the Supabase SQL Editor. Both people need the current version of the app.
+
+## LinkedIn links
+
+Only links that look like a real LinkedIn profile (`linkedin.com/in/<name>`) are kept, tidied to
+`https://www.linkedin.com/in/<name>`. Other sites, LinkedIn's home, feed or company pages, and placeholders such as
+`linkedin.com/in/test` or `your-name` are dropped everywhere, including on badges and saved connections from before, so
+View LinkedIn never leads to a redirect. The profile and recruiter badge forms say why a link was rejected. Whether a
+profile really exists can't be checked: LinkedIn doesn't allow that without signing in.
 
 ## QR badges
 
