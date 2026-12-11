@@ -69,6 +69,10 @@ Supabase, and the owner's phone holds a private secret (never in the QR) that is
 new arrivals every 10 seconds while it's open (`src/components/InboxSync.tsx`, `src/lib/badgeInbox.ts`). One-time
 setup: run `supabase/recruiter-inbox.sql` in the Supabase SQL Editor. Both people need the current version of the app.
 
+Someone without an account who opens a badge and taps **Save connection** is saved straight away and sent to make an
+account; the banner there names who they're saving. Once they have an account (for attendees, once they leave the
+profile form), their badge goes to everyone they saved that way, so it's two-way too (`src/lib/pendingConnections.ts`).
+
 ## LinkedIn links
 
 Only links that look like a real LinkedIn profile (`linkedin.com/in/<name>`) are kept, tidied to

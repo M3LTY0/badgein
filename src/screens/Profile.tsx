@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import { CERTIFICATIONS, SKILLS } from "../lib/options";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
@@ -102,6 +102,8 @@ function MultiSelect({ values, onChange, placeholder, options, addLabel }: {
 
 export default function Profile() {
   const navigate = useNavigate();
+  // Just signed up from "Save connection" on someone's badge (screens/Welcome.tsx).
+  const savedName = (useLocation().state as { savedName?: string } | null)?.savedName ?? "";
   const { profile, update } = useProfile();
   const { name, program, skills, certs, resume, linkedin, share, photo } = profile;
   // A link that isn't a real-looking LinkedIn profile (a placeholder, another site) would lead nowhere on the badge.
@@ -166,6 +168,12 @@ export default function Profile() {
       }}
     >
       <Link to="/" className="self-start text-[0.5938rem] text-slate-300 hover:text-white">‹ Back</Link>
+      {savedName && (
+        <div role="status" className="mt-2.5 rounded-xl border border-green-500/40 bg-green-500/15 px-3 py-2 text-center">
+          <p className="text-[0.75rem] font-extrabold text-green-400">✓ Saved {savedName}</p>
+          <p className="mt-0.5 text-[0.5625rem] leading-snug text-slate-200">They're in My connections. Now finish your profile to get your own badge.</p>
+        </div>
+      )}
       <div className="mt-2.5 flex items-center gap-2">
         {photo && <Avatar name={name} photo={photo} size={1.75} />}
         <h2 className="text-[0.875rem] font-extrabold">Your profile</h2>
