@@ -3,7 +3,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { employerBadgeUrl, loadEmployerBadge, saveEmployerBadge, type EmployerBadge as Badge } from "../lib/employerBadge";
-import { registerInbox } from "../lib/recruiterInbox";
+import { registerInbox } from "../lib/badgeInbox";
+import { normalizeLinkedin } from "../lib/badgeLink";
 
 const inputCls = "w-full bg-transparent text-[0.6562rem] text-white outline-none placeholder:text-slate-500";
 const SUGGESTIONS = ["Co-op", "Internship", "New grad", "Full-time", "Part-time"];
@@ -105,8 +106,14 @@ export default function EmployerBadge() {
             maxLength={200}
             inputMode="url"
             placeholder="linkedin.com/in/your-name"
+            aria-invalid={!!badge.linkedin.trim() && !normalizeLinkedin(badge.linkedin)}
             onChange={(e) => setBadge((b) => ({ ...b, linkedin: e.target.value }))}
           />
+          {!!badge.linkedin.trim() && !normalizeLinkedin(badge.linkedin) && (
+            <p role="alert" className="mt-1 text-[0.5312rem] leading-snug text-red-400">
+              That doesn't look like a LinkedIn profile link (linkedin.com/in/your-name), so it's left off your badge.
+            </p>
+          )}
         </Field>
         <Field label="Hiring for (comma separated, optional)">
           <input

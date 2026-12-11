@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import { CERTIFICATIONS, SKILLS } from "../lib/options";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
+import { normalizeLinkedin } from "../lib/badgeLink";
 import { useProfile } from "../ProfileContext";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -103,6 +104,8 @@ export default function Profile() {
   const navigate = useNavigate();
   const { profile, update } = useProfile();
   const { name, program, skills, certs, resume, linkedin, share, photo } = profile;
+  // A link that isn't a real-looking LinkedIn profile (a placeholder, another site) would lead nowhere on the badge.
+  const linkedinBad = !!linkedin.trim() && !normalizeLinkedin(linkedin);
   const setShare = (patch: Partial<typeof share>) => update({ share: { ...share, ...patch } });
   const setName = (v: string) => update({ name: v });
   const setProgram = (v: string) => update({ program: v });
@@ -153,7 +156,14 @@ export default function Profile() {
     <form
       className="flex flex-1 flex-col"
       // TODO(logic): validate fields and save the profile to a backend, and generate the badge ID, before navigating.
-      onSubmit={(e) => { e.preventDefault(); navigate("/badge"); }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (linkedinBad) {
+          document.querySelector<HTMLInputElement>('input[aria-label="LinkedIn profile"]')?.focus();
+          return;
+        }
+        navigate("/badge");
+      }}
     >
       <Link to="/" className="self-start text-[0.5938rem] text-slate-300 hover:text-white">‹ Back</Link>
       <div className="mt-2.5 flex items-center gap-2">
@@ -218,8 +228,15 @@ export default function Profile() {
             className={inputCls}
             value={linkedin}
             placeholder="linkedin.com/in/your-name"
+            aria-invalid={linkedinBad}
             onChange={(e) => update({ linkedin: e.target.value })}
           />
+          {linkedinBad && (
+            <p role="alert" className="mt-1 text-[0.5312rem] leading-snug text-red-400">
+              That doesn't look like a LinkedIn profile link. Copy it from your LinkedIn profile (it looks like
+              linkedin.com/in/your-name), or leave this empty.
+            </p>
+          )}
         </Field>
 
         <Field label="Employers who scan your badge can see">

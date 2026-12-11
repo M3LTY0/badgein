@@ -8,8 +8,7 @@ import { lookupSticker, stickerCodeFrom } from "../lib/stickerBadges";
 import { useAccount } from "../AccountContext";
 import { Link } from "react-router-dom";
 import { isEmployerBadge } from "../lib/badgeLink";
-import { hasEmployerBadge, loadEmployerBadge } from "../lib/employerBadge";
-import { readInbox, registerInbox } from "../lib/recruiterInbox";
+import { myInbox, sendMyBadge } from "../lib/badgeInbox";
 
 type Status = RecruitmentStatus;
 type Candidate = {
@@ -49,45 +48,7 @@ export default function Employer() {
   const [skill, setSkill] = useState("");
   const [selected, setSelected] = useState("");
 
-  // Attendees who scanned this employer's recruiter badge (supabase/recruiter-inbox.sql): checked every 10 seconds
-  // while the dashboard is open. Only once the employer has a badge, since nobody can scan one before that.
-  useEffect(() => {
-    if (!hasEmployerBadge()) return;
-    const badge = loadEmployerBadge();
-    const seen = new Set<string>();
-    let registered = false;
-    let stopped = false;
-    let busy = false;
-    const check = async () => {
-      // Skip while the dashboard is in the background; it checks again as soon as it's back on screen.
-      if (busy || stopped || document.hidden) return;
-      busy = true;
-      try {
-        if (!registered) registered = await registerInbox(badge.id, badge.secret);
-        if (!registered || stopped) return;
-        const scans = await readInbox(badge.id, badge.secret);
-        if (!scans || stopped) return;
-        // Oldest first, so the newest ends up at the top of the list.
-        for (const { shared, scannedAt } of [...scans].reverse()) {
-          const key = `${shared.id}|${scannedAt}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          add({ ...shared, scannedYou: true, savedAt: scannedAt });
-        }
-      } finally {
-        busy = false;
-      }
-    };
-    void check();
-    const timer = window.setInterval(check, 10_000);
-    const onVisible = () => void check();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Attendees and recruiters who scanned this employer's badge arrive through components/InboxSync.tsx.
 
   // Close the scan dialog with Escape.
   useEffect(() => {
@@ -124,12 +85,17 @@ export default function Employer() {
     (c) => (filter === "All" || c.program === filter) && (!skill || c.skillList.includes(skill)),
   );
   const current = all.find((c) => c.key === selected) ?? all[0];
+  const recruiters = useMemo(() => connections.filter(isEmployerBadge), [connections]);
   const addAndShow = (shared: SharedProfile) => {
     add(shared);
+    // Two-way: they get this recruiter's badge too (lib/badgeInbox.ts).
+    const me = myInbox(account, undefined, { create: true });
+    if (me) void sendMyBadge(shared.id, me);
+    setScanning(false);
+    if (isEmployerBadge(shared)) return; // shows under "Recruiters you've met"
     setSelected(shared.id);
     setFilter("All");
     setSkill("");
-    setScanning(false);
   };
   const set = (s: Status) => current && updateRecruitment(current.key, { status: s });
 
@@ -209,7 +175,7 @@ export default function Employer() {
 
         {!current ? (
           <div className="mt-3 rounded-lg border border-dashed border-line px-3 py-8 text-center">
-            <p className="text-[12px] font-extrabold">No badges yet</p>
+            <p className="text-[12px] font-extrabold">No candidates yet</p>
             <p className="mt-1 text-[10px] text-slate-300">
               Tap Scan badge to scan or paste someone's badge link, or show attendees My badge: anyone who scans it
               shows up here too.
@@ -316,6 +282,37 @@ export default function Employer() {
         </div>
         )}
       </section>
+
+      {recruiters.length > 0 && (
+        <section className="mt-3 rounded-xl border border-line bg-phone p-3">
+          <h2 className="text-[12px] font-extrabold">Recruiters you've met ({recruiters.length})</h2>
+          <ul className="mt-2 space-y-1.5">
+            {recruiters.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-2 text-[10px]">
+                <div className="min-w-0">
+                  <p className="truncate font-bold">
+                    {r.name}
+                    {r.scannedYou && (
+                      <span className="ml-1 whitespace-nowrap rounded bg-emerald-100 px-1 py-px text-[0.5rem] font-bold text-emerald-700">Scanned you</span>
+                    )}
+                  </p>
+                  <p className="truncate text-slate-300">{[r.program, r.org].filter(Boolean).join(" · ") || "Recruiter"}</p>
+                </div>
+                {r.linkedin && (
+                  <a
+                    href={r.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-none rounded-full border border-line px-2.5 py-1 text-[9px] font-bold hover:bg-chip"
+                  >
+                    LinkedIn
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
 
     {scanning && (

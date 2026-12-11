@@ -1,6 +1,7 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AccountProvider } from "./AccountContext";
 import Header from "./components/Header";
+import InboxSync from "./components/InboxSync";
 import PhoneFrame from "./components/PhoneFrame";
 import { Home, RequireRole } from "./components/RouteGuards";
 import { ConnectionsProvider } from "./ConnectionsContext";
@@ -23,6 +24,7 @@ export default function App() {
         <ConnectionsProvider>
           <div className="flex min-h-dvh flex-col bg-page">
             <Header />
+            <InboxSync />
             <Routes>
               <Route element={<PhoneFrame><Outlet /></PhoneFrame>}>
                 <Route path="/" element={<Home />} />

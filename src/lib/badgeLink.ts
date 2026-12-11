@@ -39,16 +39,49 @@ const fromB64 = (s: string) => {
 };
 
 /** Accept "linkedin.com/in/x" or a full URL. Anything that isn't http(s) is dropped (blocks javascript: links). */
+/** Profile names people type when they don't have (or don't want to give) a real one. */
+const PLACEHOLDER_SLUGS = new Set(
+  ("test tests testing tester testuser test-user test123 abc abcd abcde abc123 asdf asdfg asdfgh asdfasdf qwerty xyz " +
+    "yourname your-name yourusername your-username yourprofile your-profile your-linkedin name my-name myname " +
+    "firstname lastname first-name last-name firstname-lastname first-last firstlast example examples sample demo " +
+    "dummy fake placeholder none null undefined nil n-a user username profile linkedin john-doe jane-doe johndoe " +
+    "janedoe hello foo bar foobar temp tbd todo lorem lorem-ipsum random something idk").split(" "),
+);
+
+/**
+ * A LinkedIn profile link, tidied up (https://www.linkedin.com/in/<name>), or "" if it isn't one: another site,
+ * LinkedIn's home, feed or search pages, and placeholders like linkedin.com/in/test are all dropped, so View LinkedIn
+ * never leads to a redirect or the wrong page. It can't tell whether a profile really exists.
+ */
 export function normalizeLinkedin(raw: string): string {
   const v = raw.trim();
   if (!v) return "";
   const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
+  let u: URL;
   try {
-    const u = new URL(withScheme);
-    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : "";
+    u = new URL(withScheme);
   } catch {
     return "";
   }
+  const host = u.hostname.toLowerCase();
+  if ((u.protocol !== "https:" && u.protocol !== "http:") || (host !== "linkedin.com" && !host.endsWith(".linkedin.com"))) return "";
+  // linkedin.com/in/<name>, possibly with a trailing slash, a sub-page or tracking parameters (all dropped).
+  const m = u.pathname.match(/^\/in\/([^/]+)/i);
+  let slug = "";
+  try {
+    slug = m ? decodeURIComponent(m[1]) : "";
+  } catch {
+    return "";
+  }
+  const plain = slug.toLowerCase().replace(/_/g, "-");
+  const looksReal =
+    plain.length >= 3 &&
+    plain.length <= 100 &&
+    /^[\p{L}\p{N}-]+$/u.test(plain) && // letters, numbers and hyphens, like LinkedIn's own
+    /\p{L}/u.test(plain) && // not just numbers or hyphens
+    !/^(.)\1*$/u.test(plain.replace(/-/g, "")) && // not "aaaa" or "x-x-x"
+    !PLACEHOLDER_SLUGS.has(plain);
+  return looksReal ? `https://www.linkedin.com/in/${encodeURIComponent(slug)}` : "";
 }
 
 /** Apply the attendee's sharing toggles to their profile. */
