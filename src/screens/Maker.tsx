@@ -94,7 +94,7 @@ export default function Maker() {
             <p className="mb-2 text-[0.5938rem] leading-snug text-slate-300">
               Scan the attendee's badge QR (on their phone), then write it to a blank sticker.
             </p>
-            <Scanner onProfile={(shared, encoded) => setBadge({ name: shared.name, encoded })} />
+            <Scanner autoStart onProfile={(shared, encoded) => setBadge({ name: shared.name, encoded })} />
           </>
         )
       )}

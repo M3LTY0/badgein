@@ -64,26 +64,47 @@ export default function PublicProfile() {
   const employer = isEmployerBadge(p);
   const saved = has(p.id);
 
+  const connectedNow = justConnected.id === p.id;
+  // Scanned (not opened from My connections) someone who was already saved.
+  const alreadySaved = !!account && !own && !fromList && saved && !connectedNow;
+
   return (
     <div className="flex flex-1 flex-col">
       {account && (
-        <Link
-          to={account.role === "employer" ? "/employer" : "/connections"}
-          className="self-start text-[0.5938rem] text-slate-300 hover:text-white"
-        >
-          ‹ Connections
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            to={account.role === "employer" ? "/employer" : "/badge"}
+            className="rounded-full border border-line px-3 py-1.5 text-[0.5938rem] font-bold text-white transition hover:bg-chip"
+          >
+            {account.role === "employer" ? "‹ Back to dashboard" : "‹ Back to my badge"}
+          </Link>
+          {account.role === "attendee" && (
+            <Link to="/connections" className="text-[0.5938rem] font-bold text-brand">My connections ›</Link>
+          )}
+        </div>
       )}
 
-      {justConnected.id && justConnected.id === parsed.shared.id && (
-        <p role="status" className="mt-2 rounded-lg bg-green-500/15 px-2 py-1.5 text-center text-[0.625rem] font-bold text-green-400 motion-safe:animate-[pulse_1s_ease-in-out_1]">
-          ✓ Connected with {justConnected.name}
-        </p>
-      )}
-      {sharedWith && sharedWith === parsed.shared.id && (
-        <p role="status" className="mt-1 text-center text-[0.5625rem] text-slate-300">
-          Your badge was shared with {parsed.shared.name}, so they have you too.
-        </p>
+      {(connectedNow || alreadySaved) && (
+        <div
+          role="status"
+          className="mt-2.5 rounded-xl border border-green-500/40 bg-green-500/15 px-3 py-2.5 text-center motion-safe:animate-[pulse_1s_ease-in-out_1]"
+        >
+          <p className="text-[0.8125rem] font-extrabold text-green-400">
+            ✓ {connectedNow ? `Connected with ${p.name}` : `Already connected with ${p.name}`}
+          </p>
+          <p className="mt-0.5 text-[0.5625rem] leading-snug text-slate-200">
+            {account?.role === "employer" ? "Saved to your dashboard." : "Saved to My connections."}
+            {sharedWith === p.id && " They get your badge too."}
+          </p>
+          {account?.role === "attendee" && (
+            <Link
+              to="/scan"
+              className="mt-2 inline-block rounded-lg bg-brand px-4 py-1.5 text-[0.625rem] font-bold text-white transition hover:brightness-110"
+            >
+              Scan another badge
+            </Link>
+          )}
+        </div>
       )}
 
       <div className="mt-3">

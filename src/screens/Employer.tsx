@@ -331,7 +331,7 @@ export default function Employer() {
             <h2 className="text-[12px] font-extrabold">Add a badge</h2>
             <button onClick={() => setScanning(false)} aria-label="Close" className="text-[14px] leading-none text-slate-300 hover:text-white">×</button>
           </div>
-          <Scanner onProfile={(shared) => addAndShow(shared)} />
+          <Scanner autoStart onProfile={(shared) => addAndShow(shared)} />
           {nfcSupported() && <TapToAdd onProfile={addAndShow} />}
         </div>
       </div>
