@@ -57,24 +57,35 @@ export default function Employer() {
     const seen = new Set<string>();
     let registered = false;
     let stopped = false;
+    let busy = false;
     const check = async () => {
-      if (!registered) registered = await registerInbox(badge.id, badge.secret);
-      if (!registered || stopped) return;
-      const scans = await readInbox(badge.id, badge.secret);
-      if (!scans || stopped) return;
-      // Oldest first, so the newest ends up at the top of the list.
-      for (const { shared, scannedAt } of [...scans].reverse()) {
-        const key = `${shared.id}|${scannedAt}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        add({ ...shared, scannedYou: true, savedAt: scannedAt });
+      // Skip while the dashboard is in the background; it checks again as soon as it's back on screen.
+      if (busy || stopped || document.hidden) return;
+      busy = true;
+      try {
+        if (!registered) registered = await registerInbox(badge.id, badge.secret);
+        if (!registered || stopped) return;
+        const scans = await readInbox(badge.id, badge.secret);
+        if (!scans || stopped) return;
+        // Oldest first, so the newest ends up at the top of the list.
+        for (const { shared, scannedAt } of [...scans].reverse()) {
+          const key = `${shared.id}|${scannedAt}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          add({ ...shared, scannedYou: true, savedAt: scannedAt });
+        }
+      } finally {
+        busy = false;
       }
     };
     void check();
     const timer = window.setInterval(check, 10_000);
+    const onVisible = () => void check();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -138,8 +149,8 @@ export default function Employer() {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              disabled={connections.length === 0}
-              onClick={() => exportCandidatesCsv(connections)}
+              disabled={all.length === 0}
+              onClick={() => exportCandidatesCsv(connections.filter((c) => !isEmployerBadge(c)))}
               className="rounded-full border border-line px-3 py-1 text-[9px] font-bold text-white hover:bg-chip disabled:cursor-not-allowed disabled:opacity-40"
             >
               Export CSV
@@ -199,7 +210,10 @@ export default function Employer() {
         {!current ? (
           <div className="mt-3 rounded-lg border border-dashed border-line px-3 py-8 text-center">
             <p className="text-[12px] font-extrabold">No badges yet</p>
-            <p className="mt-1 text-[10px] text-slate-300">Tap Scan badge, then scan or paste someone's badge link. They'll appear here.</p>
+            <p className="mt-1 text-[10px] text-slate-300">
+              Tap Scan badge to scan or paste someone's badge link, or show attendees My badge: anyone who scans it
+              shows up here too.
+            </p>
           </div>
         ) : (
         <div className="mt-3 grid gap-3 md:grid-cols-[1fr_200px]">

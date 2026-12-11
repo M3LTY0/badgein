@@ -13,15 +13,15 @@ export default function Header() {
     if (window.confirm("Sign out? This deletes your account and everything saved on this device, including saved connections. It can't be undone.")) signOut();
   };
 
-  // Hidden booth reset: hold the logo for a second. Clears this device's account, profile and connections, and brings
-  // back the sample connections, so the next visitor starts fresh.
+  // Hidden booth reset: hold the logo for a second. Clears this device's account, profile and connections, so the next
+  // visitor starts fresh.
   const holdTimer = useRef<number | undefined>(undefined);
   const held = useRef(false);
   const startHold = () => {
     held.current = false;
     holdTimer.current = window.setTimeout(() => {
       held.current = true;
-      if (window.confirm("Reset the demo? This clears everything saved on this device and restores the sample connections.")) signOut();
+      if (window.confirm("Reset this device? This clears the account and everything saved on it, so the next person starts fresh. It can't be undone.")) signOut();
     }, 1000);
   };
   const endHold = () => window.clearTimeout(holdTimer.current);

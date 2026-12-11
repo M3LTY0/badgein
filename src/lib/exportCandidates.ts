@@ -11,10 +11,11 @@ function cell(value: string | number): string {
 
 export function exportCandidatesCsv(connections: Connection[]): void {
   if (connections.length === 0) return;
-  const headers = ["Name", "Program", "Skills", "Certifications", "Recruitment status", "Employer notes", "LinkedIn", "Date scanned"];
+  const headers = ["Name", "Program", "Skills", "Certifications", "Recruitment status", "Employer notes", "LinkedIn", "How you met", "Date scanned"];
   const rows = connections.map((c) => [
     c.name, programGroup(c.program), c.skills.join(", "), c.certs.join(", "),
     c.status ?? "New", c.notes ?? "", c.linkedin,
+    c.scannedYou ? "They scanned your badge" : "You scanned their badge",
     new Date(c.savedAt).toISOString(),
   ]);
   const csv = "\uFEFF" + [headers, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
