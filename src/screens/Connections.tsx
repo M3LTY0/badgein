@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import { useConnections } from "../ConnectionsContext";
-import { encodeShared } from "../lib/badgeLink";
+import { encodeShared, isEmployerBadge } from "../lib/badgeLink";
 
 /** When someone was saved, in words ("just now", "5 min ago", "Yesterday", "Dec 9"). */
 function savedAgo(t: number, now: number): string {
@@ -26,7 +26,7 @@ export default function Connections() {
     const q = query.trim().toLowerCase();
     if (!q) return connections;
     return connections.filter((c) =>
-      [c.name, c.program, ...c.skills, ...c.certs].some((v) => v.toLowerCase().includes(q)),
+      [c.name, c.program, c.org ?? "", isEmployerBadge(c) ? "recruiter" : "", ...c.skills, ...c.certs].some((v) => v.toLowerCase().includes(q)),
     );
   }, [connections, query]);
 
@@ -69,8 +69,17 @@ export default function Connections() {
                 <div className="flex items-start gap-2">
                   <Avatar name={c.name} size={2} className="shrink-0" />
                   <Link to={`/p#d=${encodeShared(c)}`} className="min-w-0 flex-1">
-                    <p className="truncate text-[0.6875rem] font-bold text-white">{c.name}</p>
-                    {c.program && <p className="truncate text-[0.5312rem] text-slate-300">{c.program}</p>}
+                    <p className="truncate text-[0.6875rem] font-bold text-white">
+                      {c.name}
+                      {isEmployerBadge(c) && (
+                        <span className="ml-1 rounded-full bg-brand/20 px-1.5 py-px align-middle text-[0.4375rem] font-bold text-brand">Recruiter</span>
+                      )}
+                    </p>
+                    {isEmployerBadge(c) ? (
+                      <p className="truncate text-[0.5312rem] text-slate-300">{[c.program, c.org].filter(Boolean).join(" · ")}</p>
+                    ) : (
+                      c.program && <p className="truncate text-[0.5312rem] text-slate-300">{c.program}</p>
+                    )}
                     <p className="mt-0.5 text-[0.4688rem] text-slate-500">Met {savedAgo(c.savedAt, now)}</p>
                   </Link>
                   {c.linkedin && (

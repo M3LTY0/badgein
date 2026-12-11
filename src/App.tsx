@@ -8,6 +8,7 @@ import { ProfileProvider } from "./ProfileContext";
 import Badge from "./screens/Badge";
 import Connections from "./screens/Connections";
 import Employer from "./screens/Employer";
+import EmployerBadge from "./screens/EmployerBadge";
 import Maker from "./screens/Maker";
 import Profile from "./screens/Profile";
 import PublicProfile from "./screens/PublicProfile";
@@ -35,6 +36,9 @@ export default function App() {
                   <Route path="/badge" element={<Badge />} />
                   <Route path="/scan" element={<Scan />} />
                   <Route path="/connections" element={<Connections />} />
+                </Route>
+                <Route element={<RequireRole role="employer" />}>
+                  <Route path="/employer/badge" element={<EmployerBadge />} />
                 </Route>
               </Route>
               <Route element={<RequireRole role="employer" />}>
