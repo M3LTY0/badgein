@@ -57,9 +57,16 @@ If the API is missing, slow or failing, the app falls back to keyword matching a
 
 ## Demo data
 
-The employer view fills an empty list with 8 sample candidates the first time it opens on a device
-(`src/data/demoProfiles.ts`), so it never looks empty at the booth. **Hold the logo for a second** to reset the demo: it
-clears everything saved on that device and brings the samples back.
+There are no sample candidates any more: the employer list starts empty, and any samples left on a device from
+earlier versions are dropped. **Hold the logo for a second** to reset a device: it clears everything saved on it.
+
+## Recruiter inbox
+
+When an attendee scans or taps a recruiter badge, their phone also sends their own badge (what their QR shares) to
+that recruiter, and it appears on the recruiter's dashboard marked "Scanned you" within about 10 seconds. Each
+recruiter badge has a private secret that stays on the recruiter's phone and is needed to read its inbox. One-time
+setup: run `supabase/recruiter-inbox.sql` in the Supabase SQL Editor. Recruiters who made their badge before this
+just open the dashboard or **My badge** once.
 
 ## QR badges
 

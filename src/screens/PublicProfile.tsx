@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
-import { isEmployerBadge, parseBadgeLink } from "../lib/badgeLink";
+import { buildShared, encodeShared, isEmployerBadge, parseBadgeLink } from "../lib/badgeLink";
+import { sendToRecruiter } from "../lib/recruiterInbox";
 
 /**
  * What opens when someone scans a badge with their phone's own camera, taps a badge's NFC sticker (on iPhone this
@@ -28,6 +29,20 @@ export default function PublicProfile() {
     setJustConnected({ id: parsed.shared.id, name: parsed.shared.name });
     navigator.vibrate?.(50);
   }, [autoId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // An attendee who opens a recruiter's badge sends their own badge (what their QR shares) to that recruiter's
+  // dashboard (supabase/recruiter-inbox.sql). Once per badge per visit; sending again only refreshes it.
+  const recruiterId =
+    account?.role === "attendee" && profile.name && parsed && isEmployerBadge(parsed.shared) ? parsed.shared.id : "";
+  const sentTo = useRef("");
+  const [sharedWith, setSharedWith] = useState("");
+  useEffect(() => {
+    if (!recruiterId || sentTo.current === recruiterId) return;
+    sentTo.current = recruiterId;
+    void sendToRecruiter(recruiterId, profile.id, encodeShared(buildShared(profile))).then((ok) => {
+      if (ok) setSharedWith(recruiterId);
+    });
+  }, [recruiterId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!parsed) {
     return (
@@ -57,6 +72,11 @@ export default function PublicProfile() {
       {justConnected.id && justConnected.id === parsed.shared.id && (
         <p role="status" className="mt-2 rounded-lg bg-green-500/15 px-2 py-1.5 text-center text-[0.625rem] font-bold text-green-400 motion-safe:animate-[pulse_1s_ease-in-out_1]">
           ✓ Connected with {justConnected.name}
+        </p>
+      )}
+      {sharedWith && sharedWith === parsed.shared.id && (
+        <p role="status" className="mt-1 text-center text-[0.5625rem] text-slate-300">
+          Your badge was shared with {parsed.shared.name}, so they have you too.
         </p>
       )}
 
