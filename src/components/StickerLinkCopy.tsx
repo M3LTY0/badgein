@@ -26,7 +26,8 @@ export default function StickerLinkCopy({
   const create = async () => {
     setState({ kind: "saving" });
     try {
-      setState({ kind: "ready", url: await getUrl() });
+      // NFC Tools puts https:// in front by itself, so the link is shown and copied without it.
+      setState({ kind: "ready", url: (await getUrl()).replace(/^https:\/\//, "") });
     } catch (err) {
       setState({ kind: "error", text: err instanceof Error ? err.message : "Couldn't save the badge. Try again." });
     }
@@ -73,7 +74,7 @@ export default function StickerLinkCopy({
           </div>
           <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-[0.5312rem] leading-snug text-slate-300">
             <li>Open <b className="text-white">NFC Tools</b> → <b className="text-white">Write</b> → <b className="text-white">Add a record</b> → <b className="text-white">URL / URI</b>.</li>
-            <li>Paste the link and tap <b className="text-white">OK</b>. If the app already shows <b className="text-white">https://</b> in front, delete it from what you pasted so it isn't there twice.</li>
+            <li>Leave <b className="text-white">https://</b> selected in front, paste the link and tap <b className="text-white">OK</b>.</li>
             <li>Tap <b className="text-white">Write</b> and hold the sticker to the phone.</li>
             <li>To lock it once it works: <b className="text-white">Other</b> → <b className="text-white">Lock tag</b>. Can't be undone.</li>
           </ol>
