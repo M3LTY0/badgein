@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Scanner from "../components/Scanner";
+import StickerLinkCopy from "../components/StickerLinkCopy";
 import StickerWriter from "../components/StickerWriter";
 import { continueWithLinkedIn } from "../lib/linkedin";
 import { nfcSupported } from "../lib/nfc";
@@ -57,23 +58,24 @@ export default function Maker() {
         </div>
       )}
 
-      {access === "maker" && !nfcSupported() && (
-        <p className="rounded-lg border border-line p-2.5 text-[0.5938rem] leading-snug text-slate-300">
-          Writing stickers needs Chrome on an Android phone, with NFC switched on. Open this page there.
-        </p>
-      )}
-
-      {access === "maker" && nfcSupported() && (
+      {access === "maker" && (
         badge ? (
           <>
-            <StickerWriter key={badge.encoded} getUrl={() => createStickerLink(badge.encoded)} name={badge.name} />
+            {nfcSupported() ? (
+              <StickerWriter key={badge.encoded} getUrl={() => createStickerLink(badge.encoded)} name={badge.name} />
+            ) : (
+              <StickerLinkCopy key={badge.encoded} getUrl={() => createStickerLink(badge.encoded)} name={badge.name} />
+            )}
             <button type="button" onClick={() => setBadge(null)} className="mt-2 w-full text-[0.625rem] font-bold text-brand underline">
               Scan the next badge
             </button>
           </>
         ) : (
           <>
-            <p className="mb-2 text-[0.5938rem] leading-snug text-slate-300">Scan the attendee's badge QR (on their phone), then write it to a blank sticker.</p>
+            <p className="mb-2 text-[0.5938rem] leading-snug text-slate-300">
+              Scan the attendee's badge QR (on their phone), then write it to a blank sticker.
+              {!nfcSupported() && " This browser can't write stickers, so you'll copy the link into the NFC Tools app (or open this page in Chrome on Android)."}
+            </p>
             <Scanner onProfile={(shared, encoded) => setBadge({ name: shared.name, encoded })} />
           </>
         )
