@@ -127,6 +127,9 @@ export function badgeUrl(p: ProfileData): string {
   return badgeUrlFor(encodeShared(buildShared(p)));
 }
 
+/** A QR code can hold about 2,300 characters at error-correction level M; past that it can't be drawn at all. */
+export const MAX_QR_LENGTH = 2300;
+
 /** Full badge link for an already-encoded payload (for example one just scanned from someone else's QR). */
 export function badgeUrlFor(encoded: string): string {
   return `${publicBase()}/p#d=${encoded}`;
