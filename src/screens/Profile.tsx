@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import SaveStatus from "../components/SaveStatus";
 import { CERTIFICATIONS, SKILLS } from "../lib/options";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
 import { normalizeLinkedin } from "../lib/badgeLink";
 import { continueWithLinkedIn } from "../lib/linkedin";
 import { removeResume, saveResume, setAutoShare, useMyResume } from "../lib/resumes";
+import { useAccountSync } from "../AccountSync";
 import { useProfile } from "../ProfileContext";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -120,6 +122,7 @@ export default function Profile() {
 
   // The PDF itself: kept only if the student asks for that, separately from reading it to fill in the form.
   const stored = useMyResume();
+  const { finish } = useAccountSync();
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [fileNote, setFileNote] = useState("");
@@ -200,6 +203,7 @@ export default function Profile() {
         {photo && <Avatar name={name} photo={photo} size={1.75} />}
         <h2 className="text-[0.875rem] font-extrabold">Your profile</h2>
       </div>
+      <SaveStatus what="your profile" className="mt-2" />
 
       <div className="mb-3 mt-3 flex flex-col gap-2.5">
         {/* Upload comes first: a good resume fills in most of the fields below. */}
@@ -240,7 +244,7 @@ export default function Profile() {
           </p>
         )}
 
-        {(file || stored.state === "saved") && (
+        {(file || stored.state === "saved" || (stored.state === "none" && resume)) && (
           <Field label="Resume PDF for recruiters">
             {stored.state === "saved" && (
               <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">
@@ -276,6 +280,7 @@ export default function Profile() {
               <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">
                 Save the PDF privately, then choose which recruiters can open it. It includes everything on your resume, such as
                 your phone number or address.
+                {!file && " Choose your resume again above to save it."}
               </p>
             )}
             {stored.state === "signed-out" && (
@@ -292,7 +297,11 @@ export default function Profile() {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void changeStored(() => saveResume(file))}
+                  onClick={() => void changeStored(async () => {
+                    // The account has to exist before it can hold a file.
+                    if (!(await finish())) throw new Error("Couldn't save your profile yet. Check your connection, then try again.");
+                    await saveResume(file);
+                  })}
                   className="rounded bg-brand px-2 py-1 text-[0.5312rem] font-bold text-white disabled:opacity-60"
                 >
                   {saving ? "Working…" : stored.state === "saved" ? "Replace with the new PDF" : "Save my PDF"}

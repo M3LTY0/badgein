@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && tsc -p api && vite build",
     "preview": "vite preview",
-    "api": "node --env-file-if-exists=.env server/parse-resume.mjs"
+    "api": "node --env-file-if-exists=.env server/parse-resume.mjs",
+    "test": "tsc -p tests && node --test \"test/**/*.test.ts\" && playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -21,6 +22,8 @@
     "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.0",

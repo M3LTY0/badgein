@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 import { useAccount } from "../AccountContext";
-import { employerBadgeUrl, loadEmployerBadge, saveEmployerBadge, type EmployerBadge as Badge } from "../lib/employerBadge";
+import { useStored } from "../lib/deviceStore";
+import { EMPLOYER_BADGE_KEY, employerBadgeUrl, loadEmployerBadge, saveEmployerBadge, type EmployerBadge as Badge } from "../lib/employerBadge";
 import { registerInbox } from "../lib/badgeInbox";
 import { normalizeLinkedin } from "../lib/badgeLink";
 
@@ -27,6 +28,14 @@ export default function EmployerBadge() {
   const timer = useRef(0);
 
   useEffect(() => saveEmployerBadge(badge), [badge]);
+  // Changed somewhere else (another tab, or the account's copy arriving): show that instead.
+  const stored = useStored(EMPLOYER_BADGE_KEY);
+  useEffect(() => {
+    if (stored === null || stored === JSON.stringify(badge)) return;
+    const next = loadEmployerBadge();
+    setBadge(next);
+    setHiringText(next.hiring.join(", "));
+  }, [stored]); // eslint-disable-line react-hooks/exhaustive-deps
   // Claim this badge's inbox, so attendees who scan it show up on the dashboard.
   useEffect(() => {
     void registerInbox(badge.id, badge.secret);

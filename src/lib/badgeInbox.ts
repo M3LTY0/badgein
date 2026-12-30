@@ -6,6 +6,7 @@ import type { Account } from "../AccountContext";
 import type { ProfileData } from "../ProfileContext";
 import { buildShared, decodeShared, encodeShared, type SharedProfile } from "./badgeLink";
 import { employerShared, hasEmployerBadge, loadEmployerBadge, newSecret, saveEmployerBadge } from "./employerBadge";
+import { readItem, writeItem } from "./deviceStore";
 import { supabase } from "./supabase";
 
 /** An attendee's inbox secret (a recruiter's lives on their recruiter badge). Cleared on sign out. */
@@ -31,23 +32,19 @@ export function myInbox(account: Account | null, profile?: ProfileData, opts: { 
   return { id: profile.id, secret: attendeeSecret(profile.id), payload: encodeShared(buildShared(profile)) };
 }
 
-let memo: { id: string; secret: string } | null = null; // in case storage is blocked
-function attendeeSecret(id: string): string {
-  if (memo?.id === id) return memo.secret;
+export function attendeeSecret(id: string): string {
   try {
-    const o = JSON.parse(localStorage.getItem(INBOX_KEY) ?? "null");
-    if (o && o.id === id && typeof o.secret === "string" && o.secret.length >= 20) return (memo = { id, secret: o.secret }).secret;
+    const o = JSON.parse(readItem(INBOX_KEY) ?? "null");
+    if (o && o.id === id && typeof o.secret === "string" && o.secret.length >= 20) return o.secret;
   } catch {
     /* make a new one */
   }
-  memo = { id, secret: newSecret() };
-  try {
-    localStorage.setItem(INBOX_KEY, JSON.stringify(memo));
-  } catch {
-    /* storage blocked: the secret lasts until the page closes */
-  }
-  return memo.secret;
+  const secret = newSecret();
+  saveAttendeeSecret(id, secret);
+  return secret;
 }
+
+export const saveAttendeeSecret = (id: string, secret: string) => writeItem(INBOX_KEY, JSON.stringify({ id, secret }));
 
 /** Claim (or re-confirm) this badge's inbox. False if offline, not set up, or the inbox has another secret. */
 export async function registerInbox(id: string, secret: string): Promise<boolean> {

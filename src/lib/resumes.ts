@@ -1,6 +1,7 @@
 // Resume PDFs (supabase/migrations/0004_resumes_and_deletion.sql). A signed-in student keeps one PDF in a private
 // bucket and picks who can open it: recruiters they choose one by one, or any recruiter they connect with. The database decides who can open it, not this file.
 import { useEffect, useState } from "react";
+import { useAccountSync } from "../AccountSync";
 import { supabase } from "./supabase";
 
 const BUCKET = "resumes";
@@ -38,7 +39,7 @@ export async function shareResume(recruiterBadgeId: string, on: boolean): Promis
   const id = await userId();
   if (!id) throw new Error("Sign in with LinkedIn first.");
   // "No" is saved too, so it holds when the general setting is "any recruiter I connect with".
-  const { error } = await supabase.from("resume_shares").upsert({ user_id: id, recruiter_badge_id: recruiterBadgeId, allowed: on });
+  const { error } = await supabase.from("resume_shares").upsert({ user_id: id, recruiter_badge_id: recruiterBadgeId, allowed: on }, { onConflict: "user_id,recruiter_badge_id" });
   if (error) throw new Error("Couldn't change sharing. Check your connection, then try again.");
 }
 
@@ -68,11 +69,13 @@ export const isSharedWith = (r: Pick<MyResume, "auto" | "answers">, recruiterBad
 export function useMyResume(): MyResume {
   const [value, setValue] = useState<Omit<MyResume, "reload">>({ ...EMPTY, state: "loading" });
   const [turn, setTurn] = useState(0);
+  // Until this device is linked to their LinkedIn account there is nowhere to keep a resume.
+  const linked = useAccountSync().status !== null;
   useEffect(() => {
     let stopped = false;
     void (async () => {
       const id = await userId();
-      if (!id) return { ...EMPTY, state: "signed-out" as const };
+      if (!id || !linked) return { ...EMPTY, state: "signed-out" as const };
       const [files, shares, me] = await Promise.all([
         supabase.storage.from(BUCKET).list(id),
         supabase.from("resume_shares").select("recruiter_badge_id, allowed"),
@@ -92,7 +95,7 @@ export function useMyResume(): MyResume {
     return () => {
       stopped = true;
     };
-  }, [turn]);
+  }, [turn, linked]);
   return { ...value, reload: () => setTurn((n) => n + 1) };
 }
 

@@ -40,7 +40,7 @@ export default function Privacy() {
       <Section title="The short version">
         <p>
           badgeIn shares your badge with people you meet at a career fair. Your profile is kept in your browser, and in our
-          database if you sign in with LinkedIn. A copy of your badge goes through our database when you connect with someone. We don't sell your information or show ads.
+          database too if you sign in with LinkedIn. A copy of your badge goes through our database when you connect with someone. We don't sell your information or show ads.
         </p>
       </Section>
 
@@ -59,8 +59,7 @@ export default function Privacy() {
       <Section title="What's kept in your browser">
         <p>
           Your full profile, the people you've saved, and any notes and statuses a recruiter adds. Anyone using the same
-          browser can see them. If you sign in with LinkedIn, they're also saved to your account, so they're there on your next
-          device. Other people using badgeIn can't see your notes.
+          browser can see them. If you signed up with just a name, this is the only place they're kept.
         </p>
       </Section>
 
@@ -71,6 +70,7 @@ export default function Privacy() {
             "If you save someone before you have an account, your badge is sent to them after you sign up.",
             "If our team writes your badge to a sticker, a copy is saved so the sticker can open it.",
             "If you save your resume PDF, we keep it in private storage along with your choices about who can open it.",
+            "If you save your account with LinkedIn, we keep your full profile, the people you've saved, and your notes and statuses, so they're there on your next device. Other people using badgeIn can't see your notes or statuses.",
             "If you continue with LinkedIn, our sign-in system keeps your name, email address and profile photo link from LinkedIn.",
           ]}
         />
@@ -105,8 +105,8 @@ export default function Privacy() {
 
       <Section title="How long we keep it, and deleting it">
         <p>
-          Signing out deletes what's in your browser. It doesn't delete the copies in our database or the ones other people
-          have saved. Database copies don't expire on their own yet.
+          Signing out deletes what's in your browser. It doesn't delete your LinkedIn-saved account, the other copies in our
+          database or the ones other people have saved. Database copies don't expire on their own yet.
         </p>
         <p>
           Delete my data removes your badge copies, stickers, saved resume, profile, connections and LinkedIn sign-in from our
