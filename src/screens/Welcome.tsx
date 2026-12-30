@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { homeFor, useAccount, type Role } from "../AccountContext";
 import { useProfile } from "../ProfileContext";
 import { loadPending, pendingLabel } from "../lib/pendingConnections";
@@ -77,7 +77,12 @@ export default function Welcome() {
         </div>
       )}
       <h2 className="text-[0.875rem] font-extrabold">Create your account</h2>
-      <p className="mb-3 mt-1 text-[0.5625rem] text-slate-300">Saved on this device only. No password needed.</p>
+      <p className="mb-3 mt-1 text-[0.5625rem] leading-snug text-slate-300">
+        No password needed. Your account is kept in this browser. When you connect with someone, a copy of your badge is
+        sent to them through our database.{" "}
+        {/* New tab, so what's typed here isn't lost. */}
+        <Link to="/privacy" target="_blank" className="font-bold text-brand">Privacy</Link>
+      </p>
 
       <div className="mb-2 flex overflow-hidden rounded-lg border border-line" role="radiogroup" aria-label="Account type">
         {ROLES.map((r) => (

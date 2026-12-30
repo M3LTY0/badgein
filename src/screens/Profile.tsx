@@ -136,7 +136,7 @@ export default function Profile() {
       kind: "ok",
       text: found.length
         ? `Read your resume (${source === "ai" ? "with AI" : "keyword match"}): ${found.join("; ")}. Check it looks right.`
-        : "Resume uploaded, but nothing could be filled in automatically. Add your details below.",
+        : "Read your resume, but nothing could be filled in automatically. Add your details below.",
     });
   };
 
@@ -200,15 +200,17 @@ export default function Profile() {
           ) : resume ? (
             <>
               <span className="truncate">{resume}</span>
-              <span className="whitespace-nowrap text-brand">✓ Uploaded · replace</span>
+              <span className="whitespace-nowrap text-brand">✓ Read · replace</span>
             </>
           ) : (
             <span className="text-brand">Upload resume (PDF) to auto-fill</span>
           )}
         </label>
-        {!notice && !resume && (
+        {!notice && (
           <p className="-mt-1 text-[0.5rem] leading-snug text-slate-400">
-            The resume's text is sent to an AI service (Anthropic) to fill in your details. The file itself isn't uploaded.
+            The resume's text is sent to an AI service (Anthropic) to fill in your details. The file itself isn't uploaded, so
+            people who scan your badge see only its name.{" "}
+            <Link to="/privacy" className="font-bold text-brand">Privacy</Link>
           </p>
         )}
         {notice && (
@@ -247,11 +249,11 @@ export default function Profile() {
           )}
         </Field>
 
-        <Field label="Employers who scan your badge can see">
+        <Field label="Anyone who scans your badge can see">
           <p className="mt-0.5 text-[0.5938rem] text-slate-300">Name, program and skills</p>
           <div className="mt-1.5 flex flex-col gap-1">
             {([
-              ["resume", "Resume"],
+              ["resume", "Resume file name"],
               ["certs", "Certifications"],
               ["linkedin", "LinkedIn"],
             ] as const).map(([key, label]) => (
