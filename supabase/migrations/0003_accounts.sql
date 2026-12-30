@@ -48,7 +48,7 @@ create table if not exists public.badges (
 create table if not exists public.connections (
   user_id uuid not null references public.profiles (user_id) on delete cascade,
   -- The other person's badge id. They may not have an account, so it isn't a reference to badges.
-  badge_id text not null check (length(badge_id) between 1 and 200),
+  badge_id text not null check (badge_id ~ '^[A-Za-z0-9_-]{1,64}$'),
   -- Their badge as it was when scanned. For an employer's badge, program is the job title and skills is what they're
   -- hiring for, the same as in the QR.
   kind text not null default 'attendee' check (kind in ('attendee', 'employer')),

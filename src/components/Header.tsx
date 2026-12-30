@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { useAccount } from "../AccountContext";
+import { useAccountSync } from "../AccountSync";
 import { useProfile } from "../ProfileContext";
 import Logo from "./Logo";
 
@@ -8,9 +9,17 @@ import Logo from "./Logo";
 export default function Header() {
   const { account, signOut } = useAccount();
   const { profile } = useProfile();
+  const { status, finish } = useAccountSync();
 
-  const confirmSignOut = () => {
-    if (window.confirm("Sign out? This deletes your account and everything saved on this device, including saved connections. It can't be undone.")) signOut();
+  /** What clearing this device would mean for the person signed in on it. */
+  const consequence = async () => {
+    if (!status) return "This deletes your account and everything saved on this device, including saved connections. It can't be undone.";
+    return (await finish())
+      ? "Everything is saved to your LinkedIn account and comes back when you sign in again. This device will be cleared."
+      : "Your latest changes haven't been saved to your LinkedIn account yet, so they will be lost. The rest comes back when you sign in again.";
+  };
+  const confirmSignOut = async () => {
+    if (window.confirm(`Sign out? ${await consequence()}`)) await signOut();
   };
 
   // Hidden booth reset: hold the logo for a second. Clears this device's account, profile and connections, so the next
@@ -21,7 +30,9 @@ export default function Header() {
     held.current = false;
     holdTimer.current = window.setTimeout(() => {
       held.current = true;
-      if (window.confirm("Reset this device? This clears the account and everything saved on it, so the next person starts fresh. It can't be undone.")) signOut();
+      void consequence().then((c) => {
+        if (window.confirm(`Reset this device for the next person? ${c}`)) void signOut();
+      });
     }, 1000);
   };
   const endHold = () => window.clearTimeout(holdTimer.current);

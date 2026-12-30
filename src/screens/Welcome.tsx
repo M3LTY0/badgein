@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { homeFor, useAccount, type Role } from "../AccountContext";
+import { useAccountSync } from "../AccountSync";
 import { useProfile } from "../ProfileContext";
+import { startSync } from "../lib/accountSync";
 import { loadPending, pendingLabel } from "../lib/pendingConnections";
 import { supabase } from "../lib/supabase";
+import { continueWithLinkedIn } from "../lib/linkedin";
 
 const inputCls = "w-full bg-transparent text-[0.6562rem] text-white outline-none placeholder:text-slate-500";
 
@@ -21,11 +24,12 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "employer", label: "I'm recruiting" },
 ];
 
-/** Create the account for this device. No password: it is stored in this browser only. */
+/** Create the account for this device. With LinkedIn it is saved to their account too; with just a name it stays here. */
 export default function Welcome() {
   const justCreated = useRef(false);
   const { account, createAccount } = useAccount();
   const { update } = useProfile();
+  const { arrival, link } = useAccountSync();
   const [role, setRole] = useState<Role>("attendee");
   const [name, setName] = useState("");
   const [org, setOrg] = useState("");
@@ -33,20 +37,13 @@ export default function Welcome() {
   // Came here from "Save connection" on someone's badge.
   const [saving] = useState(() => pendingLabel(loadPending()));
 
-  // Coming back from LinkedIn: create the local attendee account from the LinkedIn name.
+  // Coming back from LinkedIn (AccountSync.tsx) without a saved profile: fill in the name, and they pick a role.
+  const signedIn = arrival !== null && arrival !== "checking" && arrival.kind === "new" ? arrival : null;
   useEffect(() => {
-    if (account) return;
-    if (sessionStorage.getItem("badgein-linkedin") !== "1") return;
-    sessionStorage.removeItem("badgein-linkedin");
-    supabase.auth.getSession().then(({ data }) => {
-      const user = data.session?.user;
-      if (!user) return;
-      const n = (user.user_metadata?.name as string) || user.email || "Attendee";
-      update({ name: n });
-      justCreated.current = true;
-      createAccount({ role: "attendee", name: n, org: "" });
-    });
-  }, [account]);
+    if (signedIn?.name) setName((n) => n || signedIn.name);
+  }, [signedIn]);
+
+  if (arrival === "checking") return <p role="status" className="my-auto animate-pulse text-center text-[0.6875rem] text-slate-300">Looking for your saved profile…</p>;
 
   // Someone who is already signed in just gets sent home. Someone who has just signed up lands on the profile screen
   // to fill it in (attendees) or on the dashboard (employers).
@@ -61,6 +58,9 @@ export default function Welcome() {
     const o = org.trim();
     if (!n) return setError("Enter your name");
     if (role === "employer" && !o) return setError("Enter your company");
+    if (signedIn) startSync(signedIn.userId);
+    // Just a name: forget any LinkedIn sign-in left on this device, so "Save" later asks whose account to use.
+    else void supabase.auth.signOut({ scope: "local" }).catch(() => {});
     if (role === "attendee") update({ name: n });
     justCreated.current = true;
     createAccount({ role, name: n, org: role === "employer" ? o : "" });
@@ -78,6 +78,16 @@ export default function Welcome() {
       )}
       <h2 className="text-[0.875rem] font-extrabold">Create your account</h2>
       <p className="mb-3 mt-1 text-[0.5625rem] text-slate-300">Saved on this device only. No password needed.</p>
+
+      {signedIn?.failed && (
+        <p role="alert" className="mb-2 text-[0.5625rem] leading-snug text-yellow-100">
+          We couldn't check for a saved profile. If you've used badgeIn before,{" "}
+          <button type="button" onClick={() => void link()} className="font-bold underline">try again</button> first.
+        </p>
+      )}
+      {arrival !== null && arrival.kind === "not-signed-in" && (
+        <p role="alert" className="mb-2 text-[0.5625rem] leading-snug text-yellow-100">LinkedIn sign-in didn't finish. Try again, or sign up with your name.</p>
+      )}
 
       <div className="mb-2 flex overflow-hidden rounded-lg border border-line" role="radiogroup" aria-label="Account type">
         {ROLES.map((r) => (
@@ -110,6 +120,15 @@ export default function Welcome() {
       <button type="submit" className="mt-3 w-full rounded-lg bg-brand py-2.5 text-[0.6875rem] font-bold text-white transition hover:brightness-110">
         Create account
       </button>
+      {!signedIn && (
+        <button
+          type="button"
+          onClick={() => void continueWithLinkedIn()}
+          className="mt-2 w-full rounded-lg bg-linkedin py-2.5 text-[0.6875rem] font-bold text-white transition hover:brightness-110"
+        >
+          Continue with LinkedIn
+        </button>
+      )}
     </form>
   );
 }

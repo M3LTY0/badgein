@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Scanner from "../components/Scanner";
 import { nfcErrorMessage, nfcSupported, scanBadgeStickers } from "../lib/nfc";
+import SaveStatus from "../components/SaveStatus";
 import { useConnections, type RecruitmentStatus } from "../ConnectionsContext";
 import { exportCandidatesCsv } from "../lib/exportCandidates";
 import { badgeUrlFor, encodeShared, MAX_QR_LENGTH, parseBadgeLink, programGroup, type SharedProfile } from "../lib/badgeLink";
@@ -121,6 +122,7 @@ export default function Employer() {
   return (
     <>
     <main className="employer-scale mx-auto w-full max-w-5xl flex-1 px-3 pb-10 pt-1">
+      <SaveStatus px what="your leads" className="mb-2" />
       <section className="rounded-xl border border-line bg-phone p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* TODO(logic): the event name is hardcoded; take it from the event the employer is attending. */}

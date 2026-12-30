@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import SaveStatus from "../components/SaveStatus";
 import { CERTIFICATIONS, SKILLS } from "../lib/options";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
 import { normalizeLinkedin } from "../lib/badgeLink";
@@ -178,6 +179,7 @@ export default function Profile() {
         {photo && <Avatar name={name} photo={photo} size={1.75} />}
         <h2 className="text-[0.875rem] font-extrabold">Your profile</h2>
       </div>
+      <SaveStatus what="your profile" className="mt-2" />
 
       <div className="mb-3 mt-3 flex flex-col gap-2.5">
         {/* Upload comes first: a good resume fills in most of the fields below. */}

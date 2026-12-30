@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AccountProvider } from "./AccountContext";
+import { AccountSyncProvider } from "./AccountSync";
 import Header from "./components/Header";
 import InboxSync from "./components/InboxSync";
 import PhoneFrame from "./components/PhoneFrame";
@@ -22,6 +23,7 @@ export default function App() {
     <AccountProvider>
       <ProfileProvider>
         <ConnectionsProvider>
+          <AccountSyncProvider>
           <div className="flex min-h-dvh flex-col bg-page">
             <Header />
             <InboxSync />
@@ -49,6 +51,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
+          </AccountSyncProvider>
         </ConnectionsProvider>
       </ProfileProvider>
     </AccountProvider>
