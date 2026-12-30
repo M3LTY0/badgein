@@ -23,6 +23,9 @@ npm run dev          # http://localhost:5173
   It does not delete badge copies already in Supabase (inboxes, stickers) or on other people's phones.
 - `/privacy` (`src/screens/Privacy.tsx`) tells people what is kept and where. It is a draft: fill in `CONTACT` and
   `DATABASE_COUNTRY`, and update it with any change to what is collected or stored.
+- **Resumes:** a signed-in student can save one PDF (up to 5 MB) and share it recruiter by recruiter from My connections.
+  The rules are in `supabase/migrations/0004_resumes_and_deletion.sql`, and the app side is `src/lib/resumes.ts`.
+- **Delete my data** is on `/privacy` (`src/lib/deleteMyData.ts`). It leaves other people's saved connections alone.
 - Scanning a badge or opening a badge link (QR or NFC sticker) **connects automatically** for anyone with an account.
   Employers see connections in the dashboard; attendees see theirs on **My connections** (from the Badge screen).
 - Employers have their own **recruiter badge** (dashboard → **My badge**): name, company, job title, LinkedIn and

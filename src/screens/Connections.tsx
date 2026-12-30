@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import ShareResumeButton from "../components/ShareResumeButton";
 import { useConnections } from "../ConnectionsContext";
 import { encodeShared, isEmployerBadge } from "../lib/badgeLink";
+import { useMyResume } from "../lib/resumes";
 
 /** When someone was saved, in words ("just now", "5 min ago", "Yesterday", "Dec 9"). */
 function savedAgo(t: number, now: number): string {
@@ -18,6 +20,7 @@ function savedAgo(t: number, now: number): string {
 /** An attendee's own list of the people they've met: everyone whose badge they scanned or sticker they tapped. */
 export default function Connections() {
   const { connections, remove } = useConnections();
+  const resume = useMyResume();
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState("");
   const now = Date.now();
@@ -106,6 +109,8 @@ export default function Connections() {
                     {c.skills.length > 4 && <li className="px-1 py-0.5 text-[0.4688rem] text-slate-400">+{c.skills.length - 4} more</li>}
                   </ul>
                 )}
+
+                {isEmployerBadge(c) && <ShareResumeButton recruiterId={c.id} name={c.name} resume={resume} />}
 
                 <div className="mt-1.5 flex justify-end">
                   {confirming === c.id ? (

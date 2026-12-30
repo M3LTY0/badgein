@@ -4,6 +4,8 @@ import Avatar from "../components/Avatar";
 import { CERTIFICATIONS, SKILLS } from "../lib/options";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
 import { normalizeLinkedin } from "../lib/badgeLink";
+import { continueWithLinkedIn } from "../lib/linkedin";
+import { removeResume, saveResume, useMyResume } from "../lib/resumes";
 import { useProfile } from "../ProfileContext";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -116,6 +118,25 @@ export default function Profile() {
   const [reading, setReading] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
+  // The PDF itself: kept only if the student asks for that, separately from reading it to fill in the form.
+  const stored = useMyResume();
+  const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [fileNote, setFileNote] = useState("");
+  const changeStored = async (work: () => Promise<void>) => {
+    setSaving(true);
+    setFileNote("");
+    try {
+      await work();
+      setFile(null);
+      stored.reload();
+    } catch (err) {
+      setFileNote(err instanceof Error ? err.message : "Something went wrong. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   /** Merge what the parser found into the profile. Skills/certs are added to, never removed from. */
   const applyParsed = (p: ParsedResume, fileName: string, source: "ai" | "local") => {
     // Only as many as fit under the cap, so the "added N skills" message stays true.
@@ -147,6 +168,7 @@ export default function Profile() {
     try {
       const { data, source } = await parseResume(file);
       applyParsed(data, file.name, source);
+      setFile(file);
     } catch (err) {
       setNotice({ kind: "error", text: err instanceof ResumeError ? err.message : "Something went wrong reading that file." });
     } finally {
@@ -188,7 +210,6 @@ export default function Profile() {
             className="sr-only"
             disabled={reading}
             aria-label="Upload resume (PDF)"
-            // TODO(backend): upload the PDF to storage so employers can open it; today only the file name is kept.
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = ""; // allow picking the same file again
@@ -208,8 +229,8 @@ export default function Profile() {
         </label>
         {!notice && (
           <p className="-mt-1 text-[0.5rem] leading-snug text-slate-400">
-            The resume's text is sent to an AI service (Anthropic) to fill in your details. The file itself isn't uploaded, so
-            people who scan your badge see only its name.{" "}
+            The resume's text is sent to an AI service (Anthropic) to fill in your details. The file itself isn't
+            uploaded unless you save it below.{" "}
             <Link to="/privacy" className="font-bold text-brand">Privacy</Link>
           </p>
         )}
@@ -217,6 +238,56 @@ export default function Profile() {
           <p role="status" className={`-mt-1 text-[0.5312rem] leading-snug ${notice.kind === "error" ? "text-red-400" : "text-slate-300"}`}>
             {notice.text}
           </p>
+        )}
+
+        {(file || stored.state === "saved") && (
+          <Field label="Resume PDF for recruiters">
+            {stored.state === "saved" && (
+              <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">
+                {share.resume
+                  ? "✓ Your PDF is saved privately. Only recruiters you share it with in My connections can open it."
+                  : "Your PDF is saved privately. Nobody else can open it while Resume is turned off below."}
+              </p>
+            )}
+            {stored.state === "none" && (
+              <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">
+                Save the PDF privately, then choose which recruiters can open it. It includes everything on your resume, such as
+                your phone number or address.
+              </p>
+            )}
+            {stored.state === "signed-out" && (
+              <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">
+                To let recruiters open your PDF,{" "}
+                <button type="button" onClick={() => void continueWithLinkedIn("/profile")} className="font-bold text-brand">sign in with LinkedIn</button>.
+              </p>
+            )}
+            {stored.state === "error" && (
+              <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">Couldn't check your saved PDF. Your badge still works.</p>
+            )}
+            <div className="mt-1 flex gap-1.5">
+              {file && (stored.state === "none" || stored.state === "saved") && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void changeStored(() => saveResume(file))}
+                  className="rounded bg-brand px-2 py-1 text-[0.5312rem] font-bold text-white disabled:opacity-60"
+                >
+                  {saving ? "Working…" : stored.state === "saved" ? "Replace with the new PDF" : "Save my PDF"}
+                </button>
+              )}
+              {stored.state === "saved" && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void changeStored(removeResume)}
+                  className="rounded border border-line px-2 py-1 text-[0.5312rem] font-bold text-slate-200 disabled:opacity-60"
+                >
+                  Delete PDF
+                </button>
+              )}
+            </div>
+            {fileNote && <p role="alert" className="mt-1 text-[0.5312rem] text-red-400">{fileNote}</p>}
+          </Field>
         )}
 
         <Field label="Name">
@@ -253,7 +324,7 @@ export default function Profile() {
           <p className="mt-0.5 text-[0.5938rem] text-slate-300">Name, program and skills</p>
           <div className="mt-1.5 flex flex-col gap-1">
             {([
-              ["resume", "Resume file name"],
+              ["resume", "Resume"],
               ["certs", "Certifications"],
               ["linkedin", "LinkedIn"],
             ] as const).map(([key, label]) => (
