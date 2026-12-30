@@ -36,7 +36,7 @@ export default function Connections() {
       <h2 className="mt-2.5 text-[0.875rem] font-extrabold">
         My connections{connections.length > 0 && <span className="text-slate-400"> · {connections.length}</span>}
       </h2>
-      <p className="mb-2.5 mt-1 text-[0.5625rem] text-slate-300">Everyone whose badge you've scanned or tapped. Saved on this phone.</p>
+      <p className="mb-2.5 mt-1 text-[0.5625rem] text-slate-300">Everyone whose badge you've scanned or tapped. Your list is saved in this browser.</p>
 
       {connections.length === 0 ? (
         <div className="my-auto text-center">

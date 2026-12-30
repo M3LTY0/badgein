@@ -10,7 +10,7 @@ export default function Header() {
   const { profile } = useProfile();
 
   const confirmSignOut = () => {
-    if (window.confirm("Sign out? This deletes your account and everything saved on this device, including saved connections. It can't be undone.")) signOut();
+    if (window.confirm("Sign out? This deletes your account and everything saved on this device, including saved connections. It can't be undone. Badges you've already shared aren't deleted.")) signOut();
   };
 
   // Hidden booth reset: hold the logo for a second. Clears this device's account, profile and connections, so the next

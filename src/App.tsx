@@ -11,6 +11,7 @@ import Connections from "./screens/Connections";
 import Employer from "./screens/Employer";
 import EmployerBadge from "./screens/EmployerBadge";
 import Maker from "./screens/Maker";
+import Privacy from "./screens/Privacy";
 import Profile from "./screens/Profile";
 import PublicProfile from "./screens/PublicProfile";
 import Scan from "./screens/Scan";
@@ -32,6 +33,7 @@ export default function App() {
                 {/* Badge links must open for anyone, signed in or not. */}
                 <Route path="/p" element={<PublicProfile />} />
                 <Route path="/b/:code" element={<StickerBadge />} />
+                <Route path="/privacy" element={<Privacy />} />
                 <Route path="/maker" element={<Maker />} />
                 <Route element={<RequireRole role="attendee" />}>
                   <Route path="/profile" element={<Profile />} />
