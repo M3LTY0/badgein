@@ -5,8 +5,10 @@
 --
 -- Resumes
 --   - One PDF per account, at resumes/<user id>/resume.pdf in a private bucket. Only its owner can change it.
---   - A recruiter can open it only while the student is sharing it with that recruiter's badge (resume_shares) and has
---     "Resume" turned on. Being connected is not enough: anyone holding a badge link can send a connection.
+--   - The student picks who can open it (profiles.resume_auto_share). Off, the default: only recruiters they share it
+--     with one by one (resume_shares). On: any recruiter account once each has the other in their connections.
+--   - Either way, a "no" for one recruiter (resume_shares.allowed = false) wins, and turning "Resume" off closes it to
+--     everyone. Off is the default because anyone holding a badge link can sign up as a recruiter and connect.
 --   - A recruiter's badge id is tied to their account by badges, which takes the badge's secret to claim.
 --
 -- Deletion
@@ -22,9 +24,13 @@ values ('resumes', 'resumes', false, 5242880, array['application/pdf'])
 on conflict (id) do update
   set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
+alter table public.profiles add column if not exists resume_auto_share boolean not null default false;
+
+-- One student's answer for one recruiter. No row means the student's general setting applies.
 create table if not exists public.resume_shares (
   user_id uuid not null references public.profiles (user_id) on delete cascade,
   recruiter_badge_id text not null check (recruiter_badge_id ~ '^[A-Za-z0-9_-]{6,64}$'),
+  allowed boolean not null,
   created_at timestamptz not null default now(),
   primary key (user_id, recruiter_badge_id)
 );
@@ -34,20 +40,40 @@ drop policy if exists "own shares" on public.resume_shares;
 create policy "own shares" on public.resume_shares for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 revoke all on public.resume_shares from anon, authenticated;
-grant select, insert, delete on public.resume_shares to authenticated;
+grant select, insert, update, delete on public.resume_shares to authenticated;
+
+-- The students whose resume the signed-in person may open. Internal: the two functions below use it.
+create or replace function public.resume_owners_for_me()
+returns table (owner uuid)
+language sql stable security definer set search_path = ''
+as $$
+  -- Shared one by one.
+  select s.user_id
+  from public.badges b
+  join public.resume_shares s on s.recruiter_badge_id = b.badge_id and s.allowed
+  join public.profiles p on p.user_id = s.user_id and p.share_resume
+  where b.user_id = auth.uid()
+  union
+  -- "Any recruiter I connect with": both have each other saved, and the student hasn't said no to this one.
+  select p.user_id
+  from public.badges b
+  join public.profiles me on me.user_id = b.user_id and me.role = 'employer'
+  join public.connections mine on mine.user_id = b.user_id
+  join public.badges sb on sb.badge_id = mine.badge_id
+  join public.profiles p on p.user_id = sb.user_id and p.share_resume and p.resume_auto_share
+  join public.connections theirs on theirs.user_id = p.user_id and theirs.badge_id = b.badge_id and theirs.kind = 'employer'
+  where b.user_id = auth.uid()
+    and not exists (
+      select 1 from public.resume_shares s where s.user_id = p.user_id and s.recruiter_badge_id = b.badge_id and not s.allowed
+    );
+$$;
 
 -- May the signed-in person open this file as a recruiter? Used by the storage policy below.
 create or replace function public.can_open_resume(object_name text)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select exists (
-    select 1
-    from public.badges b
-    join public.resume_shares s on s.recruiter_badge_id = b.badge_id
-    join public.profiles p on p.user_id = s.user_id and p.share_resume
-    where b.user_id = auth.uid() and object_name = s.user_id::text || '/resume.pdf'
-  );
+  select exists (select 1 from public.resume_owners_for_me() r where object_name = r.owner::text || '/resume.pdf');
 $$;
 
 -- The resumes shared with the signed-in recruiter, by the student's badge id.
@@ -56,12 +82,9 @@ returns table (badge_id text, path text)
 language sql stable security definer set search_path = ''
 as $$
   select sb.badge_id, o.name
-  from public.badges b
-  join public.resume_shares s on s.recruiter_badge_id = b.badge_id
-  join public.profiles p on p.user_id = s.user_id and p.share_resume
-  join public.badges sb on sb.user_id = s.user_id
-  join storage.objects o on o.bucket_id = 'resumes' and o.name = s.user_id::text || '/resume.pdf'
-  where b.user_id = auth.uid();
+  from public.resume_owners_for_me() r
+  join public.badges sb on sb.user_id = r.owner
+  join storage.objects o on o.bucket_id = 'resumes' and o.name = r.owner::text || '/resume.pdf';
 $$;
 
 drop policy if exists "resumes: read" on storage.objects;
@@ -174,6 +197,7 @@ begin
 end;
 $$;
 
+revoke all on function public.resume_owners_for_me() from public, anon, authenticated;
 revoke all on function public.can_open_resume(text) from public, anon;
 revoke all on function public.resumes_shared_with_me() from public, anon;
 revoke all on function public.badge_payload_id(text) from public, anon, authenticated;

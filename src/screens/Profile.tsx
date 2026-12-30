@@ -5,7 +5,7 @@ import { CERTIFICATIONS, SKILLS } from "../lib/options";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
 import { normalizeLinkedin } from "../lib/badgeLink";
 import { continueWithLinkedIn } from "../lib/linkedin";
-import { removeResume, saveResume, useMyResume } from "../lib/resumes";
+import { removeResume, saveResume, setAutoShare, useMyResume } from "../lib/resumes";
 import { useProfile } from "../ProfileContext";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -123,12 +123,12 @@ export default function Profile() {
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [fileNote, setFileNote] = useState("");
-  const changeStored = async (work: () => Promise<void>) => {
+  const changeStored = async (work: () => Promise<void>, keepFile = false) => {
     setSaving(true);
     setFileNote("");
     try {
       await work();
-      setFile(null);
+      if (!keepFile) setFile(null);
       stored.reload();
     } catch (err) {
       setFileNote(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -245,9 +245,32 @@ export default function Profile() {
             {stored.state === "saved" && (
               <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">
                 {share.resume
-                  ? "✓ Your PDF is saved privately. Only recruiters you share it with in My connections can open it."
+                  ? "✓ Your PDF is saved privately. Who can open it?"
                   : "Your PDF is saved privately. Nobody else can open it while Resume is turned off below."}
               </p>
+            )}
+            {stored.state === "saved" && share.resume && (
+              <div className="mt-1 flex flex-col gap-1" role="radiogroup" aria-label="Who can open my resume">
+                {([
+                  [false, "Only recruiters I pick", "Tap Share next to them in My connections."],
+                  [true, "Any recruiter I connect with", "They can open it once they're in My connections. We don't check who is really a recruiter."],
+                ] as const).map(([auto, label, hint]) => (
+                  <label key={label} className="flex cursor-pointer items-start gap-1.5 text-[0.5938rem] text-white">
+                    <input
+                      type="radio"
+                      name="resume-access"
+                      checked={stored.auto === auto}
+                      disabled={saving}
+                      onChange={() => void changeStored(() => setAutoShare(auto), true)}
+                      className="mt-0.5 h-3 w-3 flex-none accent-brand"
+                    />
+                    <span>
+                      {label}
+                      <span className="block text-[0.5rem] leading-snug text-slate-400">{hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
             )}
             {stored.state === "none" && (
               <p className="mt-0.5 text-[0.5312rem] leading-snug text-slate-300">

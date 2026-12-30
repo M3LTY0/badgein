@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { shareResume, type MyResume } from "../lib/resumes";
+import { isSharedWith, shareResume, type MyResume } from "../lib/resumes";
 
 /** A student's switch for one recruiter: let them open my resume PDF, or take that back. */
 export default function ShareResumeButton({ recruiterId, name, resume }: { recruiterId: string; name: string; resume: MyResume }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (resume.state !== "saved") return null;
-  const on = resume.sharedWith.includes(recruiterId);
+  const on = isSharedWith(resume, recruiterId);
   const change = async () => {
     setBusy(true);
     setError("");

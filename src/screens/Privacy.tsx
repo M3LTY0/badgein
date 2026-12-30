@@ -70,7 +70,7 @@ export default function Privacy() {
             "When you scan or open someone's badge while you have an account, a copy of your badge is saved for them to collect. The same happens the other way when they scan yours.",
             "If you save someone before you have an account, your badge is sent to them after you sign up.",
             "If our team writes your badge to a sticker, a copy is saved so the sticker can open it.",
-            "If you save your resume PDF, we keep it in private storage along with the recruiters you chose to share it with.",
+            "If you save your resume PDF, we keep it in private storage along with your choices about who can open it.",
             "If you continue with LinkedIn, our sign-in system keeps your name, email address and profile photo link from LinkedIn.",
           ]}
         />
@@ -83,10 +83,10 @@ export default function Privacy() {
           your details in.
         </p>
         <p>
-          The PDF is uploaded only if you tap Save my PDF. After that, only recruiters you share it with can open it, and only
-          while you're sharing it. People who scan your badge see just its file name. You can stop sharing or delete the PDF at
+          The PDF is uploaded only if you tap Save my PDF. You then choose who can open it: only recruiters you pick, which is
+          how it starts, or any recruiter you connect with. People who scan your badge see just its file name. You can stop sharing or delete the PDF at
           any time, but a recruiter may already have downloaded it. We don't check that someone who says they're a recruiter is
-          one, so share it only with people you've met.
+          one, so picking them yourself is the safer choice.
         </p>
       </Section>
 

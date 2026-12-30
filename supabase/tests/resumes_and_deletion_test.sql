@@ -53,11 +53,11 @@ select public.send_to_recruiter('recr0001', 'stud0001', pg_temp.payload('stud000
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 insert into public.connections (user_id, badge_id) values (auth.uid(), 'stud0001');
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'connected is not enough to open a resume');
-select pg_temp.fails($q$insert into public.resume_shares values ('00000000-0000-0000-0000-0000000000a1', 'recr0001')$q$, '42501');
+select pg_temp.fails($q$insert into public.resume_shares values ('00000000-0000-0000-0000-0000000000a1', 'recr0001', true)$q$, '42501');
 
 -- Shared: open to that recruiter only, and read-only.
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
-insert into public.resume_shares (user_id, recruiter_badge_id) values (auth.uid(), 'recr0001');
+insert into public.resume_shares (user_id, recruiter_badge_id, allowed) values (auth.uid(), 'recr0001', true);
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 1 from storage.objects), 'the chosen recruiter can open it');
 select pg_temp.ok((select badge_id = 'stud0001' and path like '%a1/resume.pdf' from public.resumes_shared_with_me()), 'and finds it by badge id');
@@ -79,6 +79,33 @@ update public.profiles set share_resume = true;
 delete from public.resume_shares;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'taking the share back closes it');
+
+-- "Any recruiter I connect with": opens for a recruiter who is saved on both sides, and nobody else.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+update public.profiles set resume_auto_share = true;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.ok((select count(*) = 1 from storage.objects) and (select count(*) = 1 from public.resumes_shared_with_me()), 'a connected recruiter can open it');
+select pg_temp.fails('select * from public.resume_owners_for_me()', '42501');
+update public.profiles set role = 'attendee';
+select pg_temp.ok((select count(*) = 0 from storage.objects), 'but only as a recruiter');
+update public.profiles set role = 'employer';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+insert into public.connections (user_id, badge_id) values (auth.uid(), 'stud0001');
+select pg_temp.ok((select count(*) = 0 from storage.objects), 'saving a student''s badge by itself opens nothing');
+-- Saying no to one recruiter wins, and so does Resume off.
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+insert into public.resume_shares values (auth.uid(), 'recr0001', false);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.ok((select count(*) = 0 from storage.objects), 'a no to one recruiter wins');
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+delete from public.resume_shares;
+update public.profiles set share_resume = false;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.ok((select count(*) = 0 from storage.objects), 'Resume off closes it here too');
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+update public.profiles set share_resume = true, resume_auto_share = false;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.ok((select count(*) = 0 from storage.objects), 'switching back closes it');
 
 -- Signed out: nothing.
 set local role anon;
@@ -120,7 +147,7 @@ select pg_temp.ok((select count(*) = 0 from public.recruiter_scans), 'scans gone
 select pg_temp.ok((select count(*) = 1 from public.sticker_badges), 'sticker gone');
 select pg_temp.ok((select count(*) = 0 from public.profiles where name = 'Sam') and (select count(*) = 0 from public.badges where badge_id = 'stud0001'), 'profile and badge gone');
 select pg_temp.ok((select count(*) = 3 from auth.users), 'sign-in gone, everyone else''s kept');
-select pg_temp.ok((select count(*) = 1 from public.connections), 'the recruiter''s own list is theirs');
+select pg_temp.ok((select count(*) = 2 from public.connections), 'only the recruiter''s own list is left');
 
 -- A maker leaving doesn't break stickers written for other people.
 set local role authenticated;

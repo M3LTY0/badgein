@@ -1,5 +1,5 @@
 // Resume PDFs (supabase/migrations/0004_resumes_and_deletion.sql). A signed-in student keeps one PDF in a private
-// bucket and shares it with the recruiters they choose. The database decides who can open it, not this file.
+// bucket and picks who can open it: recruiters they choose one by one, or any recruiter they connect with. The database decides who can open it, not this file.
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 
@@ -37,39 +37,55 @@ export async function removeResume(): Promise<void> {
 export async function shareResume(recruiterBadgeId: string, on: boolean): Promise<void> {
   const id = await userId();
   if (!id) throw new Error("Sign in with LinkedIn first.");
-  const { error } = on
-    ? await supabase.from("resume_shares").upsert({ user_id: id, recruiter_badge_id: recruiterBadgeId }, { ignoreDuplicates: true })
-    : await supabase.from("resume_shares").delete().eq("user_id", id).eq("recruiter_badge_id", recruiterBadgeId);
+  // "No" is saved too, so it holds when the general setting is "any recruiter I connect with".
+  const { error } = await supabase.from("resume_shares").upsert({ user_id: id, recruiter_badge_id: recruiterBadgeId, allowed: on });
   if (error) throw new Error("Couldn't change sharing. Check your connection, then try again.");
+}
+
+/** The general setting: any recruiter I connect with (true), or only the ones I pick (false). */
+export async function setAutoShare(auto: boolean): Promise<void> {
+  const id = await userId();
+  if (!id) throw new Error("Sign in with LinkedIn first.");
+  const { data, error } = await supabase.from("profiles").update({ resume_auto_share: auto }).eq("user_id", id).select("user_id");
+  if (error || !data?.length) throw new Error("Couldn't change this setting. Check your connection, then try again.");
 }
 
 export type MyResume = {
   state: "loading" | "signed-out" | "none" | "saved" | "error";
-  /** Badge ids of the recruiters it's shared with. */
-  sharedWith: string[];
+  /** Any recruiter I connect with can open it, unless I said no to them. */
+  auto: boolean;
+  /** My answer for single recruiters, by badge id. */
+  answers: Record<string, boolean>;
   reload: () => void;
 };
 
+const EMPTY = { auto: false, answers: {} as Record<string, boolean> };
+
+/** Can this recruiter open it? */
+export const isSharedWith = (r: Pick<MyResume, "auto" | "answers">, recruiterBadgeId: string) => r.answers[recruiterBadgeId] ?? r.auto;
+
 /** The signed-in student's stored PDF and who can open it. */
 export function useMyResume(): MyResume {
-  const [value, setValue] = useState<Omit<MyResume, "reload">>({ state: "loading", sharedWith: [] });
+  const [value, setValue] = useState<Omit<MyResume, "reload">>({ ...EMPTY, state: "loading" });
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     let stopped = false;
     void (async () => {
       const id = await userId();
-      if (!id) return { state: "signed-out" as const, sharedWith: [] };
-      const [files, shares] = await Promise.all([
+      if (!id) return { ...EMPTY, state: "signed-out" as const };
+      const [files, shares, me] = await Promise.all([
         supabase.storage.from(BUCKET).list(id),
-        supabase.from("resume_shares").select("recruiter_badge_id"),
+        supabase.from("resume_shares").select("recruiter_badge_id, allowed"),
+        supabase.from("profiles").select("resume_auto_share").eq("user_id", id).maybeSingle(),
       ]);
-      if (files.error || shares.error) return { state: "error" as const, sharedWith: [] };
+      if (files.error || shares.error || me.error) return { ...EMPTY, state: "error" as const };
       return {
         state: files.data.some((f) => f.name === "resume.pdf") ? ("saved" as const) : ("none" as const),
-        sharedWith: shares.data.map((s) => String(s.recruiter_badge_id)),
+        auto: me.data?.resume_auto_share === true,
+        answers: Object.fromEntries(shares.data.map((s) => [String(s.recruiter_badge_id), s.allowed === true])),
       };
     })()
-      .catch(() => ({ state: "error" as const, sharedWith: [] }))
+      .catch(() => ({ ...EMPTY, state: "error" as const }))
       .then((v) => {
         if (!stopped) setValue(v);
       });
