@@ -1,5 +1,7 @@
 # badgeIn prototype
 
+Taking over or expanding the project? Start with [docs/HANDOFF.md](docs/HANDOFF.md).
+
 ```
 npm install
 npm run dev          # http://localhost:5173
