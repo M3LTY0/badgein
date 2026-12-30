@@ -5,6 +5,7 @@ import Avatar from "../components/Avatar";
 import EmergexButton from "../components/EmergexButton";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
+import { EVENT } from "../lib/event";
 import { badgeUrl, MAX_QR_LENGTH, normalizeLinkedin } from "../lib/badgeLink";
 
 export default function Badge() {
@@ -14,7 +15,6 @@ export default function Badge() {
   const copiedTimer = useRef<number>(0);
   const [copied, setCopied] = useState(false);
   const { connections } = useConnections();
-  // TODO(logic): the event name ("Career Fair 2026") is hardcoded below; take it from the event the user checked in to.
   const programShort = profile.program.split(",")[0].trim();
   const { share } = profile;
   const shared = ["Skills", share.certs && "Certifications", share.resume && profile.resume && "Resume", share.linkedin && normalizeLinkedin(profile.linkedin) && "LinkedIn"]
@@ -51,7 +51,7 @@ export default function Badge() {
         <span className="h-1 w-9 rounded-full bg-white/80" />
         {profile.photo && <Avatar name={profile.name} photo={profile.photo} size={2.75} className="mt-3" />}
         <p className={`${profile.photo ? "mt-1.5" : "mt-3.5"} text-[0.7812rem] font-extrabold leading-tight`}>{profile.name}</p>
-        <p className="mt-0.5 text-[0.5312rem] text-blue-100">{[programShort, "Career Fair 2026"].filter(Boolean).join(" · ")}</p>
+        <p className="mt-0.5 text-[0.5312rem] text-blue-100">{[programShort, EVENT.name].filter(Boolean).join(" · ")}</p>
         {/* Encodes a link to this attendee's profile, honouring the sharing toggles on the profile screen. */}
         <div className="mt-2 rounded-lg bg-white p-1.5">
           {url.length > MAX_QR_LENGTH ? (

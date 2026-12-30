@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
-import { CERTIFICATIONS, SKILLS } from "../lib/options";
+import { EVENT } from "../lib/event";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
 import { normalizeLinkedin } from "../lib/badgeLink";
 import { useProfile } from "../ProfileContext";
@@ -224,10 +224,10 @@ export default function Profile() {
           <input aria-label="Program" className={inputCls} value={program} onChange={(e) => setProgram(e.target.value)} />
         </Field>
         <Field label="Skills">
-          <MultiSelect values={skills} onChange={setSkills} placeholder="Select a skill…" options={SKILLS} addLabel="skill" />
+          <MultiSelect values={skills} onChange={setSkills} placeholder="Select a skill…" options={EVENT.skills} addLabel="skill" />
         </Field>
         <Field label="Certifications">
-          <MultiSelect values={certs} onChange={setCerts} placeholder="Select a certification…" options={CERTIFICATIONS} addLabel="certification" />
+          <MultiSelect values={certs} onChange={setCerts} placeholder="Select a certification…" options={EVENT.certifications} addLabel="certification" />
         </Field>
 
         <Field label="LinkedIn profile">

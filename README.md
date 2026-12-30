@@ -28,12 +28,23 @@ npm run dev          # http://localhost:5173
   appear on an employer's screen by itself. To make that automatic, accounts need a server (see the TODO in `AccountContext.tsx`).
 - This is not real security: anyone using the device can use its account.
 
+## Setting up a new fair
+
+Everything that changes between fairs is one entry in `src/lib/events.ts`: the name, the employer's program filters, the
+skill and certification lists, and the emergeX booth (leave it out to hide that button).
+
+1. Copy an entry in `EVENTS`, give it a new `id` (such as `sait-spring-2027`) and edit the rest.
+2. Run `node --test test/*.test.ts` (Node 22.18+) to check it.
+3. In Vercel, set `VITE_EVENT` to the new `id` and redeploy. The build stops if the id doesn't exist.
+
+The site runs one fair at a time. Badges and connections already saved on people's devices carry over to the next one.
+
 ## Resume auto-fill (keyword matching)
 
 Uploading a PDF on the Profile screen fills in name, program, LinkedIn, skills and certifications.
 The PDF is read in the browser and never leaves the device.
 
-- **Skills and certifications come from the dropdown lists** in `src/lib/options.ts`. Add an entry there and the
+- **Skills and certifications come from the dropdown lists** in `src/lib/events.ts`. Add an entry there and the
   resume search picks it up automatically: the entry's own text is a keyword, and anything in parentheses or split by
   `/` is too (`Cloud (AWS/Azure)` searches for cloud, aws, azure; `Machine Learning (ML/AI)` searches for ml, ai).
 - For better accuracy on a specific entry, add hand-written patterns for it in `src/lib/resumeParser.ts`

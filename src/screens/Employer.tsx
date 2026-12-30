@@ -6,6 +6,7 @@ import { useConnections, type RecruitmentStatus } from "../ConnectionsContext";
 import { exportCandidatesCsv } from "../lib/exportCandidates";
 import { badgeUrlFor, encodeShared, MAX_QR_LENGTH, parseBadgeLink, programGroup, type SharedProfile } from "../lib/badgeLink";
 import { lookupSticker, stickerCodeFrom } from "../lib/stickerBadges";
+import { EVENT } from "../lib/event";
 import { useAccount } from "../AccountContext";
 import { Link } from "react-router-dom";
 import { isEmployerBadge } from "../lib/badgeLink";
@@ -21,7 +22,7 @@ type Candidate = {
   scannedYou: boolean;
 };
 
-const FILTERS = ["All", "Software Dev", "Data Analytics", "UX Design"] as const;
+const FILTERS = ["All", ...EVENT.programGroups.map((g) => g.label)];
 
 /** "just now", "5 min ago", "2 h ago", or the date for anything older than a day. */
 function scannedAgo(t: number, now = Date.now()): string {
@@ -45,7 +46,7 @@ export default function Employer() {
   const { account } = useAccount();
   const { connections, add, updateRecruitment } = useConnections();
   const [scanning, setScanning] = useState(false);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [filter, setFilter] = useState("All");
   const [skill, setSkill] = useState("");
   const [selected, setSelected] = useState("");
   // The candidate whose badge QR is showing, so another recruiter can scan them in.
@@ -123,8 +124,7 @@ export default function Employer() {
     <main className="employer-scale mx-auto w-full max-w-5xl flex-1 px-3 pb-10 pt-1">
       <section className="rounded-xl border border-line bg-phone p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* TODO(logic): the event name is hardcoded; take it from the event the employer is attending. */}
-          <h1 className="text-[15px] font-extrabold">{account?.org || account?.name} · Career Fair 2026</h1>
+          <h1 className="text-[15px] font-extrabold">{account?.org || account?.name} · {EVENT.name}</h1>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
