@@ -41,6 +41,7 @@ export default function Inbox() {
       >
         Sign up manually
       </Link>
+      <Link to="/privacy" className="mt-3 text-[0.5312rem] text-slate-400 hover:text-white">Privacy</Link>
     </div>
   );
 }

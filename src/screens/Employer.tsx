@@ -268,7 +268,7 @@ export default function Employer() {
                 View LinkedIn
               </a>
             )}
-            <label htmlFor="employer-candidate-notes" className="mt-3 text-[9.5px] text-slate-400">Private notes (saved on this device)</label>
+            <label htmlFor="employer-candidate-notes" className="mt-3 text-[9.5px] text-slate-400">Private notes (only you can see these)</label>
             <textarea
               id="employer-candidate-notes"
               key={current.key}

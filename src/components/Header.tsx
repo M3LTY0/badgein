@@ -13,7 +13,7 @@ export default function Header() {
 
   /** What clearing this device would mean for the person signed in on it. */
   const consequence = async () => {
-    if (!status) return "This deletes your account and everything saved on this device, including saved connections. It can't be undone.";
+    if (!status) return "This deletes your account and everything saved on this device, including saved connections. It can't be undone. Badges you've already shared aren't deleted.";
     return (await finish())
       ? "Everything is saved to your LinkedIn account and comes back when you sign in again. This device will be cleared."
       : "Your latest changes haven't been saved to your LinkedIn account yet, so they will be lost. The rest comes back when you sign in again.";

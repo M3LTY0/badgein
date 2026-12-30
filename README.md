@@ -13,25 +13,44 @@ npm run dev          # http://localhost:5173
 - When adding to a phone screen, size things in `rem` or Tailwind's built-in sizes (not `px`) so they scale with the phone.
   The header and the employer dashboard are the exceptions, and they are sized in `px` on purpose.
 
-## Accounts (local only)
+## Accounts
 
 - Anyone who opens the site signs up at `/welcome` as an **attendee** (makes a badge) or an **employer** (scans badges and
   sees them in the dashboard). Name only, plus a company for employers. There is no password.
-- The account is saved in this browser's localStorage (`src/AccountContext.tsx`), one per browser. Each role only sees its own
+- With just a name, the account is saved in this browser only (`src/AccountContext.tsx`), one per browser. **Continue with
+  LinkedIn** also saves it to an account, see below. Each role only sees its own
   screens: attendees get Profile, Badge and Scan, employers get the dashboard. Badge links (`/p`) open for anyone.
-- **Signing out deletes everything saved on that device**, including an employer's saved connections.
+- **Signing out deletes everything saved on that device.** A LinkedIn account keeps its copy; a name-only account is gone.
+  It does not delete badge copies already in Supabase (inboxes, stickers) or on other people's phones.
+- `/privacy` (`src/screens/Privacy.tsx`) tells people what is kept and where. It is a draft: fill in `CONTACT` and
+  `DATABASE_COUNTRY`, and update it with any change to what is collected or stored.
 - Scanning a badge or opening a badge link (QR or NFC sticker) **connects automatically** for anyone with an account.
   Employers see connections in the dashboard; attendees see theirs on **My connections** (from the Badge screen).
 - Employers have their own **recruiter badge** (dashboard → **My badge**): name, company, job title, LinkedIn and
   "Hiring for". Attendees scan it (or tap it on a sticker written at `/maker`) to save the recruiter to My connections.
-- Employers see an attendee only after **scanning their badge**. An attendee's account lives on their own phone, so it can't
-  appear on an employer's screen by itself. To make that automatic, accounts need a server (see the TODO in `AccountContext.tsx`).
+- Employers see an attendee only after **scanning their badge** or being scanned by them.
 - This is not real security: anyone using the device can use its account.
+
+### Saving to a LinkedIn account
+
+Someone who continues with LinkedIn, or taps **Save** on the profile, connections or dashboard screen, has their profile,
+badge id and connections (with status and notes) saved in Supabase. Signing in on another device brings it all back, with
+the same badge, so printed QRs and stickers keep working.
+
+- The browser's copy stays the working one, so the app still works offline and saves when there's signal again. Changes
+  from two devices are combined field by field (`src/lib/accountSync.ts`, `src/AccountSync.tsx`).
+- Screens read and change the stored copy through `src/lib/deviceStore.ts`, because phones open a new tab per scan. Don't
+  keep your own copy of it in state.
+- One account has one badge id and one role at a time.
+- A LinkedIn sign-in at `/maker` doesn't link the device to an account.
+- **One-time setup:** run `supabase/migrations/0003_accounts.sql` in the Supabase SQL Editor, before deploying this. Until
+  then sign-up still works, but the app says it can't save to the account yet.
+- Row level security limits everyone to their own rows. `supabase/tests/accounts_test.sql` checks that.
 
 ## Resume auto-fill (keyword matching)
 
 Uploading a PDF on the Profile screen fills in name, program, LinkedIn, skills and certifications.
-The PDF is read in the browser and never leaves the device.
+The PDF is read in the browser and the file is never uploaded. With AI parsing on (below), its text is sent to Anthropic.
 
 - **Skills and certifications come from the dropdown lists** in `src/lib/options.ts`. Add an entry there and the
   resume search picks it up automatically: the entry's own text is a keyword, and anything in parentheses or split by
@@ -173,5 +192,5 @@ npx vercel --prod   # publish to the real address
 
 ### Known limits until there is a backend
 
-Accounts, profiles and employers' saved connections still live in each person's own browser, resumes are shared by file name only,
+Name-only accounts live in one browser, resumes are shared by file name only,
 and a shared link can't be revoked.

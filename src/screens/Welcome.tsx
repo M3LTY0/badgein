@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { homeFor, useAccount, type Role } from "../AccountContext";
 import { useAccountSync } from "../AccountSync";
 import { useProfile } from "../ProfileContext";
@@ -77,7 +77,12 @@ export default function Welcome() {
         </div>
       )}
       <h2 className="text-[0.875rem] font-extrabold">Create your account</h2>
-      <p className="mb-3 mt-1 text-[0.5625rem] text-slate-300">Saved on this device only. No password needed.</p>
+      <p className="mb-3 mt-1 text-[0.5625rem] leading-snug text-slate-300">
+        {signedIn ? "Saved to your LinkedIn account, so it's there on your next device." : "No password needed. With just a name, your account is kept in this browser only. LinkedIn saves it."} When you connect with someone, a copy of your badge is
+        sent to them through our database.{" "}
+        {/* New tab, so what's typed here isn't lost. */}
+        <Link to="/privacy" target="_blank" className="font-bold text-brand">Privacy</Link>
+      </p>
 
       {signedIn?.failed && (
         <p role="alert" className="mb-2 text-[0.5625rem] leading-snug text-yellow-100">
