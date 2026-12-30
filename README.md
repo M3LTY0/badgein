@@ -113,6 +113,26 @@ Supabase and looked up when the sticker is tapped (`src/lib/stickerBadges.ts`, `
    `insert into public.badge_makers (user_id, note) select id, 'me' from auth.users where email = '...' on conflict do nothing;`
 5. Reload `/maker`. The scanner appears.
 
+## Tests
+
+```bash
+npx playwright install chromium   # once
+npm test                          # everything, about half a minute
+npx playwright test attendee      # one file while you work (add --ui to watch it)
+```
+
+GitHub runs the build and these tests on every pull request (`.github/workflows/test.yml`). Nothing in them can reach the
+live Supabase project, LinkedIn or the paid AI:
+
+- `tests/e2e/`: the app in a real browser, one browser per person: sign-up, badges, camera scanning, two-way connections,
+  the recruiter dashboard, resumes and stickers. A test fails if the app contacts any outside address.
+- `tests/sql/`: who can read and write what. The files in `supabase/` run on an in-memory Postgres, and the browser tests
+  use that same database, so a change to the SQL is tested from both sides.
+- `tests/unit/`: the badge link format (including badges already printed) and the resume API's limits.
+
+If the app starts using a part of Supabase the tests don't imitate yet, the request gets a 501 naming what to add in
+`tests/support/supabase.ts`.
+
 ## Putting it online (Vercel)
 
 Once the app is on a public https address, anyone can open a badge link from any phone on any network.
