@@ -249,7 +249,7 @@ async function pull(userId: string): Promise<boolean> {
   if (state?.userId !== userId) return false;
   if (!got.profile) {
     if (!state.profile) return true; // a new account: push() fills it
-    removeItem(SYNC_KEY); // deleted on another device: don't upload it all again
+    await forgetAccount(); // deleted on another device: don't upload it all again
     return false;
   }
   const here = profileToRow(state.profile);
@@ -284,6 +284,12 @@ export function hasUnsaved(): boolean {
 /** The account's rows are gone (it was deleted), so there is nothing to save to. */
 class AccountGone extends Error {}
 
+/** Stop saving to an account that was deleted. Its old sign-in goes too, or Save would keep trying the deleted one. */
+async function forgetAccount() {
+  removeItem(SYNC_KEY);
+  await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+}
+
 async function pushBadge(userId: string, row: ProfileRow) {
   const employer = row.role === "employer";
   for (let attempt = 0; ; attempt++) {
@@ -317,6 +323,7 @@ async function push(userId: string) {
 
   if (!state.profile) {
     const { error } = await supabase.from("accounts").insert({ user_id: userId, ...row });
+    if (error?.code === "23503") throw new AccountGone(); // the sign-in itself was deleted
     if (error) throw error;
   } else {
     const seen = state.profile;
@@ -391,7 +398,7 @@ export function syncNow({ full }: { full: boolean }): Promise<SyncResult | null>
       return hasUnsaved() ? "unsaved" : "saved";
     } catch (e) {
       if (e instanceof AccountGone) {
-        if (loadSync()?.userId === state.userId) removeItem(SYNC_KEY);
+        if (loadSync()?.userId === state.userId) await forgetAccount();
         return null;
       }
       console.warn("Couldn't save to the account", e);

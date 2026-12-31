@@ -17,7 +17,15 @@ const SUPABASE_BASE = `
   create table auth.users (id uuid primary key, email text unique);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  grant usage on schema auth, public to anon, authenticated, service_role;
+  -- Storage keeps one row per file. The files themselves are faked in supabase.ts.
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, unique (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+  grant all on storage.objects to anon, authenticated, service_role;
+  grant usage on schema auth, public, storage to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
   -- Supabase gives the API roles access to everything new in "public"; row level security and explicit revokes are
   -- what hold them back. Same here, so a missing revoke or policy shows up as a failing test.
@@ -64,7 +72,7 @@ export class Database {
   /** Empty every table, keeping the schema. */
   async reset() {
     const { rows } = await this.pg.query<{ t: string }>(
-      "select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname in ('public', 'auth')",
+      "select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname in ('public', 'auth') or (schemaname, tablename) = ('storage', 'objects')",
     );
     await this.pg.exec(`truncate ${rows.map((r) => r.t).join(", ")} restart identity cascade`);
   }
@@ -127,6 +135,17 @@ export class Database {
     } else if (method === "DELETE") sql = `delete from ${target} ${where()} ${returning}`;
     else throw new Error(`not faked: ${method}`);
     return this.as(userId, async (tx) => (await tx.query(sql, values)).rows);
+  }
+
+  /** Storage's own access checks, done the way it does them: as queries on storage.objects under the caller's policies. */
+  async file(userId: string | null, action: "read" | "list" | "write" | "remove", bucket: string, path: string): Promise<string[]> {
+    const sql = {
+      read: "select name from storage.objects where bucket_id = $1 and name = $2",
+      list: "select name from storage.objects where bucket_id = $1 and starts_with(name, $2 || '/')",
+      write: "insert into storage.objects (bucket_id, name) values ($1, $2) on conflict (bucket_id, name) do update set name = excluded.name returning name",
+      remove: "delete from storage.objects where bucket_id = $1 and name = $2 returning name",
+    }[action];
+    return this.as(userId, async (tx) => (await tx.query<{ name: string }>(sql, [bucket, path])).rows.map((r) => r.name));
   }
 
   /** Someone who has signed in with LinkedIn at least once. */

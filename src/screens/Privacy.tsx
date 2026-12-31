@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAccount } from "../AccountContext";
+import { useProfile } from "../ProfileContext";
+import { deleteMyData } from "../lib/deleteMyData";
 
 // DRAFT for the team to review. It describes what the code does today, and it is not legal advice.
 // Update it in the same pull request as any change to what is collected, where it goes or how long it is kept.
@@ -7,7 +10,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 /** Who answers privacy questions: a name or job title, and an email. Alberta's PIPA expects one. Fill in before launch. */
 const CONTACT = { who: "", email: "" };
 /** Country the Supabase project is hosted in (Supabase > Project Settings > General > Region). Fill in before launch. */
-const DATABASE_COUNTRY = "";
+const DATABASE_COUNTRY = "the United States (Oregon)";
 const UPDATED = "December 30, 2026";
 
 /** What badgeIn keeps, where, and who sees it. Opens for anyone, signed in or not. */
@@ -66,6 +69,7 @@ export default function Privacy() {
             "When you scan or open someone's badge while you have an account, a copy of your badge is saved for them to collect. The same happens the other way when they scan yours.",
             "If you save someone before you have an account, your badge is sent to them after you sign up.",
             "If our team writes your badge to a sticker, a copy is saved so the sticker can open it.",
+            "If you save your resume PDF, we keep it in private storage along with your choices about who can open it.",
             "If you save your account with LinkedIn, we keep your full profile, the people you've saved, and your notes and statuses, so they're there on your next device. Other people using badgeIn can't see your notes or statuses.",
             "If you continue with LinkedIn, our sign-in system keeps your name, email address and profile photo link from LinkedIn.",
           ]}
@@ -74,9 +78,15 @@ export default function Privacy() {
 
       <Section title="Your resume">
         <p>
-          The PDF is read in your browser and isn't uploaded. Its text, which can include contact details, is sent to an AI
+          When you choose a PDF, it's read in your browser. Its text, which can include contact details, is sent to an AI
           service run by Anthropic to fill in your profile. We don't save that text. To avoid this, skip the upload and type
-          your details in. People who scan your badge see only the file name, and only if you share it.
+          your details in.
+        </p>
+        <p>
+          The PDF is uploaded only if you tap Save my PDF. You then choose who can open it: only recruiters you pick, which is
+          how it starts, or any recruiter you connect with. People who scan your badge see just its file name. You can stop sharing or delete the PDF at
+          any time, but a recruiter may already have downloaded it. We don't check that someone who says they're a recruiter is
+          one, so picking them yourself is the safer choice.
         </p>
       </Section>
 
@@ -95,10 +105,15 @@ export default function Privacy() {
 
       <Section title="How long we keep it, and deleting it">
         <p>
-          Signing out deletes what's in your browser. It doesn't delete your LinkedIn-saved account, the other copies in our database or the ones other people
-          have saved. Database copies don't expire on their own yet. {CONTACT.email ? "Email us to have yours deleted." : "Ask the badgeIn team to have yours deleted."}
+          Signing out deletes what's in your browser. It doesn't delete your LinkedIn-saved account, the other copies in our
+          database or the ones other people have saved. Database copies don't expire on their own yet.
         </p>
-        <p>We can't remove a badge from someone else's phone or from a file they exported.</p>
+        <p>
+          Delete my data removes your badge copies, stickers, saved resume, profile, connections and LinkedIn sign-in from our
+          database, and clears this browser. It doesn't remove your badge from the connections other people have saved, or from
+          files they've downloaded.
+        </p>
+        <DeleteMyData />
       </Section>
 
       <Section title="Questions and requests">
@@ -115,6 +130,38 @@ export default function Privacy() {
         </p>
       </Section>
     </article>
+  );
+}
+
+function DeleteMyData() {
+  const { account, signOut } = useAccount();
+  const { profile } = useProfile();
+  const [step, setStep] = useState<"idle" | "confirm" | "working" | "failed">("idle");
+  if (!account) return <p>To delete your data, open this page in the browser where you use badgeIn.</p>;
+  const run = () => {
+    setStep("working");
+    // Signing out clears this browser, so it waits until the database copies are gone.
+    deleteMyData(account, profile).then(signOut, () => setStep("failed"));
+  };
+  if (step === "idle") {
+    return (
+      <button type="button" onClick={() => setStep("confirm")} className="w-full rounded-lg border border-red-500/40 py-2 text-[0.625rem] font-bold text-red-400 transition hover:bg-red-500/10">
+        Delete my data
+      </button>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-red-500/40 p-2">
+      <p className="font-bold text-white">Delete everything? This can't be undone.</p>
+      <p className="mt-0.5">Stickers for your badge stop working. A QR code or link you already shared still shows what was on it{account.role === "employer" ? ", and your candidates and notes are deleted" : ""}.</p>
+      {step === "failed" && <p role="alert" className="mt-1 text-red-400">Some of your data couldn't be deleted, so nothing was cleared from this browser. Check your connection, then try again.</p>}
+      <div className="mt-1.5 flex gap-1.5">
+        <button type="button" disabled={step === "working"} onClick={run} className="flex-1 rounded-lg bg-red-600 py-1.5 font-bold text-white disabled:opacity-60">
+          {step === "working" ? "Deleting…" : "Delete"}
+        </button>
+        <button type="button" disabled={step === "working"} onClick={() => setStep("idle")} className="flex-1 rounded-lg border border-line py-1.5 font-bold text-white">Keep</button>
+      </div>
+    </div>
   );
 }
 

@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import ShareResumeButton from "../components/ShareResumeButton";
 import SaveStatus from "../components/SaveStatus";
 import { useConnections } from "../ConnectionsContext";
 import { encodeShared, isEmployerBadge } from "../lib/badgeLink";
+import { isSharedWith, shareResume, useMyResume } from "../lib/resumes";
 
 /** When someone was saved, in words ("just now", "5 min ago", "Yesterday", "Dec 9"). */
 function savedAgo(t: number, now: number): string {
@@ -19,9 +21,24 @@ function savedAgo(t: number, now: number): string {
 /** An attendee's own list of the people they've met: everyone whose badge they scanned or sticker they tapped. */
 export default function Connections() {
   const { connections, remove } = useConnections();
+  const resume = useMyResume();
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState("");
+  const [removeError, setRemoveError] = useState("");
   const now = Date.now();
+  // Removing a recruiter also closes the resume to them, and that has to hold if they connect again.
+  const removeOne = async (id: string, recruiter: boolean) => {
+    setRemoveError("");
+    try {
+      if (recruiter && resume.state === "saved" && isSharedWith(resume, id)) {
+        await shareResume(id, false);
+        resume.reload();
+      }
+      remove(id);
+    } catch {
+      setRemoveError("Couldn't stop sharing your resume with them, so they weren't removed. Check your connection, then try again.");
+    }
+  };
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -109,11 +126,14 @@ export default function Connections() {
                   </ul>
                 )}
 
+                {isEmployerBadge(c) && <ShareResumeButton recruiterId={c.id} name={c.name} resume={resume} />}
+
+                {confirming === c.id && removeError && <p role="alert" className="mt-1.5 text-[0.5312rem] text-red-400">{removeError}</p>}
                 <div className="mt-1.5 flex justify-end">
                   {confirming === c.id ? (
                     <span className="text-[0.5rem] text-slate-300">
                       Remove {c.name.split(" ")[0]}?{" "}
-                      <button type="button" onClick={() => remove(c.id)} className="font-bold text-red-400 underline">Remove</button>{" "}
+                      <button type="button" onClick={() => void removeOne(c.id, isEmployerBadge(c))} className="font-bold text-red-400 underline">Remove</button>{" "}
                       <button type="button" onClick={() => setConfirming("")} className="underline">Keep</button>
                     </span>
                   ) : (

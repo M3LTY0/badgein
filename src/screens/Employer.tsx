@@ -11,6 +11,7 @@ import { useAccount } from "../AccountContext";
 import { Link } from "react-router-dom";
 import { isEmployerBadge } from "../lib/badgeLink";
 import { myInbox, sendMyBadge } from "../lib/badgeInbox";
+import { openResume, resumesSharedWithMe } from "../lib/resumes";
 
 type Status = RecruitmentStatus;
 type Candidate = {
@@ -52,6 +53,26 @@ export default function Employer() {
   // The candidate whose badge QR is showing, so another recruiter can scan them in.
   const [sharing, setSharing] = useState<SharedProfile | null>(null);
   const detailRef = useRef<HTMLElement>(null);
+  // Resumes students have shared with this recruiter. Rechecked when someone is selected or the app comes back.
+  const [resumes, setResumes] = useState<Map<string, string>>(new Map());
+  const [resumeError, setResumeError] = useState("");
+  useEffect(() => {
+    let stopped = false;
+    setResumeError("");
+    const check = () => {
+      if (!document.hidden) void resumesSharedWithMe().then((m) => m && !stopped && setResumes(m), () => {});
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [selected]);
+  const openCandidateResume = async (path: string) => {
+    setResumeError("");
+    if (!(await openResume(path).catch(() => false))) setResumeError("Couldn't open it. They may have stopped sharing it.");
+  };
 
   // Attendees and recruiters who scanned this employer's badge arrive through components/InboxSync.tsx.
 
@@ -256,8 +277,25 @@ export default function Employer() {
             <p className="mt-3 text-[9.5px] text-slate-400">Skills</p>
             <p className="mt-1.5 text-[9px] text-slate-300">{current.skills}</p>
             <p className="mt-3 text-[9.5px] text-slate-400">Resume</p>
-            {/* TODO(backend): only the file name travels with the badge; link to the stored PDF once uploads exist. */}
-            <p className="mt-1.5 truncate text-[9px] text-slate-300">{current.resume ? `📄 ${current.resume}` : "Not shared"}</p>
+            {resumes.has(current.key) ? (
+              <button
+                type="button"
+                onClick={() => void openCandidateResume(resumes.get(current.key)!)}
+                className="mt-1.5 rounded-lg bg-brand py-2 text-[10px] font-bold text-white transition hover:brightness-110"
+              >
+                Open resume (PDF)
+              </button>
+            ) : (
+              <>
+                <p className="mt-1.5 truncate text-[9px] text-slate-300">{current.resume ? `📄 ${current.resume}` : "Not shared"}</p>
+                {current.resume && (
+                  <p className="mt-0.5 text-[9px] leading-snug text-slate-500">
+                    To open the PDF, sign in with LinkedIn and ask them to share it with you.
+                  </p>
+                )}
+              </>
+            )}
+            {resumeError && <p role="alert" className="mt-1 text-[9px] text-red-400">{resumeError}</p>}
             {current.linkedin && (
               <a
                 href={current.linkedin}

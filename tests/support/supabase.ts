@@ -46,6 +46,34 @@ export class FakeSupabase {
     await context.route(`${SUPABASE_URL}/**`, (route) => this.handle(route));
   }
 
+  /** Files are never kept: only whether each caller may touch them, which the database decides. */
+  private async storage(route: Route, userId: string | null, headers: Record<string, string>) {
+    const request = route.request();
+    const [first, ...rest] = new URL(request.url()).pathname.slice("/storage/v1/object/".length).split("/");
+    const refused = () => route.fulfill({ status: 400, json: { statusCode: "403", error: "Unauthorized", message: "refused" }, headers });
+    try {
+      if (first === "list") {
+        const { prefix } = request.postDataJSON();
+        const names = await this.db.file(userId, "list", rest[0], prefix);
+        return await route.fulfill({ json: names.map((n) => ({ name: n.slice(prefix.length + 1) })), headers });
+      }
+      if (first === "sign" && request.method() === "POST") {
+        const [bucket, ...path] = rest;
+        if (!(await this.db.file(userId, "read", bucket, path.join("/"))).length) return await refused();
+        return await route.fulfill({ json: { signedURL: `/object/sign/${rest.join("/")}?token=test` }, headers });
+      }
+      if (first === "sign") return await route.fulfill({ contentType: "text/html", body: "the resume", headers });
+      if (request.method() === "DELETE") {
+        for (const path of request.postDataJSON().prefixes) await this.db.file(userId, "remove", first, path);
+        return await route.fulfill({ json: [], headers });
+      }
+      await this.db.file(userId, "write", first, rest.join("/"));
+      return await route.fulfill({ json: { Id: "test", Key: rest.join("/") }, headers });
+    } catch {
+      return refused();
+    }
+  }
+
   private async handle(route: Route) {
     if (this.down) return route.abort("internetdisconnected");
     const request = route.request();
@@ -75,6 +103,7 @@ export class FakeSupabase {
         return route.fulfill({ status: HTTP_STATUS[code] ?? 400, json: { code, message, details: null, hint: null }, headers });
       }
     }
+    if (url.pathname.startsWith("/storage/v1/object/")) return this.storage(route, user?.id ?? null, headers);
     // LinkedIn's sign-in page: agrees straight away and goes back to the app signed in.
     if (url.pathname === "/auth/v1/authorize" && this.linkedInUser) {
       const back = new URL(url.searchParams.get("redirect_to")!);

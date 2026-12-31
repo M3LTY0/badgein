@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import ShareResumeButton from "../components/ShareResumeButton";
 import { useAccount } from "../AccountContext";
 import { useConnections } from "../ConnectionsContext";
 import { useProfile } from "../ProfileContext";
@@ -7,6 +8,7 @@ import { isEmployerBadge, parseBadgeLink } from "../lib/badgeLink";
 import { myInbox, sendMyBadge } from "../lib/badgeInbox";
 import { hasEmployerBadge, loadEmployerBadge } from "../lib/employerBadge";
 import { addPending } from "../lib/pendingConnections";
+import { useMyResume } from "../lib/resumes";
 
 /**
  * What opens when someone scans a badge with their phone's own camera, taps a badge's NFC sticker (on iPhone this
@@ -20,6 +22,7 @@ export default function PublicProfile() {
   const { account } = useAccount();
   const { add, has } = useConnections();
   const { profile } = useProfile();
+  const resume = useMyResume();
   const parsed = parseBadgeLink(hash);
   // Who was just connected, by id, so opening another badge on the same page doesn't keep the old banner.
   const [justConnected, setJustConnected] = useState({ id: "", name: "" });
@@ -134,7 +137,7 @@ export default function PublicProfile() {
             {p.certs.length ? <Chips items={p.certs} /> : <Empty />}
           </Section>
 
-          {/* TODO(backend): resume is only a file name for now. Upload the PDF to storage and link to it here. */}
+          {/* The badge carries only the file name. Recruiters open the PDF from their dashboard, if it's shared with them. */}
           <Section title="Resume">
             {p.resume ? <p className="truncate text-[0.5938rem] text-white">📄 {p.resume}</p> : <Empty />}
           </Section>
@@ -150,6 +153,10 @@ export default function PublicProfile() {
         >
           View LinkedIn
         </a>
+      )}
+
+      {employer && saved && account?.role === "attendee" && (
+        <div className="mt-2"><ShareResumeButton recruiterId={p.id} name={p.name} resume={resume} /></div>
       )}
 
       {own ? (
