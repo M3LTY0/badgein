@@ -5,6 +5,7 @@ import { useAccount } from "../AccountContext";
 import { useStored } from "../lib/deviceStore";
 import { EMPLOYER_BADGE_KEY, employerBadgeUrl, loadEmployerBadge, saveEmployerBadge, type EmployerBadge as Badge } from "../lib/employerBadge";
 import { registerInbox } from "../lib/badgeInbox";
+import { EVENT } from "../lib/event";
 import { normalizeLinkedin } from "../lib/badgeLink";
 
 const inputCls = "w-full bg-transparent text-[0.6562rem] text-white outline-none placeholder:text-slate-500";
@@ -129,7 +130,7 @@ export default function EmployerBadge() {
             className={inputCls}
             value={hiringText}
             maxLength={300}
-            placeholder="Software Dev, Data Analytics, Co-op"
+            placeholder={[...EVENT.programGroups.slice(0, 2).map((g) => g.label), "Co-op"].join(", ")}
             onChange={(e) => setHiring(e.target.value)}
           />
         </Field>

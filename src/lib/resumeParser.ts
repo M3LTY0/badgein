@@ -1,4 +1,4 @@
-import { CERTIFICATIONS, SKILLS } from "./options";
+import { EVENT } from "./event";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 /** Fields we can pull out of a resume. Everything is optional: only what was actually found. */
@@ -55,7 +55,7 @@ export async function extractPdfText(file: File): Promise<string> {
 
 /* ------------------------------------------------------- local (no AI) matching */
 
-// Each entry: the exact value from options.ts, and patterns that mean the resume has it.
+// Each entry: the exact value from events.ts, and patterns that mean the resume has it.
 const SKILL_PATTERNS: Record<string, RegExp[]> = {
   JavaScript: [/\bjavascript\b/, /\becmascript\b/],
   Python: [/\bpython\b/],
@@ -116,7 +116,7 @@ const wordRe = (s: string) =>
 
 /**
  * Keywords for one dropdown entry. The entry's own text is always a keyword, so a skill added to the dropdown
- * (options.ts) is searched for with no extra work. Entries without hand-written patterns also get keywords pulled
+ * (events.ts) is searched for with no extra work. Entries without hand-written patterns also get keywords pulled
  * from their label: "Cloud (AWS/Azure)" -> cloud, aws, azure; "HTML/CSS" -> html, css.
  */
 function patternsFor(option: string, hand?: RegExp[]): RegExp[] {
@@ -214,8 +214,8 @@ export function localExtract(text: string): ParsedResume {
         ? linkedin
         : `https://${linkedin}`
       : undefined,
-    skills: matchList(lower, SKILL_PATTERNS, SKILLS),
-    certs: matchList(lower, CERT_PATTERNS, CERTIFICATIONS, NOT_HELD),
+    skills: matchList(lower, SKILL_PATTERNS, EVENT.skills),
+    certs: matchList(lower, CERT_PATTERNS, EVENT.certifications, NOT_HELD),
   };
 }
 
@@ -246,8 +246,8 @@ export function sanitizeParsed(raw: unknown): ParsedResume {
     name: str(o.name, 80),
     program: str(o.program, 80),
     linkedin: linkedin ? (linkedin.startsWith("http") ? linkedin : `https://${linkedin}`) : undefined,
-    skills: cleanList(o.skills, SKILLS, MAX_AI_SKILLS),
-    certs: cleanList(o.certs, CERTIFICATIONS, MAX_AI_CERTS),
+    skills: cleanList(o.skills, EVENT.skills, MAX_AI_SKILLS),
+    certs: cleanList(o.certs, EVENT.certifications, MAX_AI_CERTS),
   };
 }
 
@@ -260,8 +260,8 @@ async function aiExtract(text: string): Promise<ParsedResume | null> {
     const res = await fetch(AI_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      // The lists tell the AI our spellings, so its answers line up with the dropdowns (options.ts).
-      body: JSON.stringify({ text: text.slice(0, 30_000), skills: SKILLS, certs: CERTIFICATIONS }),
+      // The lists tell the AI our spellings, so its answers line up with the dropdowns (events.ts).
+      body: JSON.stringify({ text: text.slice(0, 30_000), skills: EVENT.skills, certs: EVENT.certifications }),
       signal: ctrl.signal,
     });
     // A static host may answer with its index.html (status 200) when there is no API: that is "no AI available".

@@ -1,3 +1,5 @@
+import { EVENT } from "./event";
+import { groupFor } from "./events";
 import type { ProfileData } from "../ProfileContext";
 
 /** What an employer sees after scanning a badge. Only fields the attendee chose to share are filled. */
@@ -168,11 +170,5 @@ export function parseBadgeLink(raw: string): { shared: SharedProfile; encoded: s
   return shared ? { shared, encoded: m[1] } : null;
 }
 
-/** Map a free-text program ("Software Development, SAIT") onto the employer filter groups. */
-export function programGroup(program: string): string {
-  const p = program.toLowerCase();
-  if (p.includes("software") || p.includes("computer") || p.includes("web")) return "Software Dev";
-  if (p.includes("data") || p.includes("analytic")) return "Data Analytics";
-  if (p.includes("ux") || p.includes("design")) return "UX Design";
-  return program.split(",")[0].trim() || "Other";
-}
+/** Map a free-text program ("Software Development, SAIT") onto this fair's employer filter groups. */
+export const programGroup = (program: string): string => groupFor(program, EVENT.programGroups);

@@ -47,12 +47,23 @@ the same badge, so printed QRs and stickers keep working.
   then sign-up still works, but the app says it can't save to the account yet.
 - Row level security limits everyone to their own rows. `supabase/tests/accounts_test.sql` checks that.
 
+## Setting up a new fair
+
+Everything that changes between fairs is one entry in `src/lib/events.ts`: the name, the employer's program filters, the
+skill and certification lists, and the emergeX booth (leave it out to hide that button).
+
+1. Copy an entry in `EVENTS`, give it a new `id` (such as `sait-spring-2027`) and edit the rest.
+2. Run `npm test` (Node 22.18+) to check it.
+3. In Vercel, set `VITE_EVENT` to the new `id` and redeploy. The build stops if the id doesn't exist.
+
+The site runs one fair at a time. Badges and connections people already saved carry over to the next one.
+
 ## Resume auto-fill (keyword matching)
 
 Uploading a PDF on the Profile screen fills in name, program, LinkedIn, skills and certifications.
 The PDF is read in the browser and the file is never uploaded. With AI parsing on (below), its text is sent to Anthropic.
 
-- **Skills and certifications come from the dropdown lists** in `src/lib/options.ts`. Add an entry there and the
+- **Skills and certifications come from the dropdown lists** in `src/lib/events.ts`. Add an entry there and the
   resume search picks it up automatically: the entry's own text is a keyword, and anything in parentheses or split by
   `/` is too (`Cloud (AWS/Azure)` searches for cloud, aws, azure; `Machine Learning (ML/AI)` searches for ml, ai).
 - For better accuracy on a specific entry, add hand-written patterns for it in `src/lib/resumeParser.ts`

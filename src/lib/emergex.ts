@@ -1,10 +1,12 @@
-/** Our booth page on emergeX. The part after the event name is the same every time, but the event name changes
- * (practice, mock-2, mock-3, finale), so set VITE_EMERGEX_BOOTH_URL to point at the current event. */
-const DEFAULT_BOOTH = "https://emergex.dev/projects/f26-finale-25308b9e-22f0-472a-9d44-f084aa5f2379";
+import { EVENT } from "./event";
 
-/** The emergeX booth link, or "" if the setting isn't a real emergeX project address (the button then hides). */
+/**
+ * This fair's emergeX booth link (emergexUrl in events.ts), or "" if it has none or it isn't a real emergeX project
+ * address (the button then hides). VITE_EMERGEX_BOOTH_URL replaces the address, for emergeX's practice and mock rounds.
+ */
 export function emergexBoothUrl(): string {
-  const raw = import.meta.env.VITE_EMERGEX_BOOTH_URL || DEFAULT_BOOTH;
+  if (!EVENT.emergexUrl) return "";
+  const raw = import.meta.env.VITE_EMERGEX_BOOTH_URL || EVENT.emergexUrl;
   try {
     const u = new URL(raw);
     return u.protocol === "https:" && u.hostname === "emergex.dev" && u.pathname.startsWith("/projects/") ? u.toString() : "";
