@@ -43,7 +43,7 @@ export default function Maker() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const signOut = () => supabase.auth.signOut().then(() => setAccess("signed-out"));
+  const signOut = () => supabase.auth.signOut({ scope: "local" }).then(() => setAccess("signed-out"));
 
   return (
     <div className="flex flex-1 flex-col">

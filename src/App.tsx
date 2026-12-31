@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AccountProvider } from "./AccountContext";
+import { AccountSyncProvider } from "./AccountSync";
 import Header from "./components/Header";
 import InboxSync from "./components/InboxSync";
 import PhoneFrame from "./components/PhoneFrame";
@@ -11,6 +12,7 @@ import Connections from "./screens/Connections";
 import Employer from "./screens/Employer";
 import EmployerBadge from "./screens/EmployerBadge";
 import Maker from "./screens/Maker";
+import Privacy from "./screens/Privacy";
 import Profile from "./screens/Profile";
 import PublicProfile from "./screens/PublicProfile";
 import Scan from "./screens/Scan";
@@ -22,6 +24,7 @@ export default function App() {
     <AccountProvider>
       <ProfileProvider>
         <ConnectionsProvider>
+          <AccountSyncProvider>
           <div className="flex min-h-dvh flex-col bg-page">
             <Header />
             <InboxSync />
@@ -32,6 +35,7 @@ export default function App() {
                 {/* Badge links must open for anyone, signed in or not. */}
                 <Route path="/p" element={<PublicProfile />} />
                 <Route path="/b/:code" element={<StickerBadge />} />
+                <Route path="/privacy" element={<Privacy />} />
                 <Route path="/maker" element={<Maker />} />
                 <Route element={<RequireRole role="attendee" />}>
                   <Route path="/profile" element={<Profile />} />
@@ -49,6 +53,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
+          </AccountSyncProvider>
         </ConnectionsProvider>
       </ProfileProvider>
     </AccountProvider>

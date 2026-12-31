@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import SaveStatus from "../components/SaveStatus";
 import { EVENT } from "../lib/event";
 import { parseResume, ResumeError, type ParsedResume } from "../lib/resumeParser";
 import { normalizeLinkedin } from "../lib/badgeLink";
@@ -136,7 +137,7 @@ export default function Profile() {
       kind: "ok",
       text: found.length
         ? `Read your resume (${source === "ai" ? "with AI" : "keyword match"}): ${found.join("; ")}. Check it looks right.`
-        : "Resume uploaded, but nothing could be filled in automatically. Add your details below.",
+        : "Read your resume, but nothing could be filled in automatically. Add your details below.",
     });
   };
 
@@ -178,6 +179,7 @@ export default function Profile() {
         {photo && <Avatar name={name} photo={photo} size={1.75} />}
         <h2 className="text-[0.875rem] font-extrabold">Your profile</h2>
       </div>
+      <SaveStatus what="your profile" className="mt-2" />
 
       <div className="mb-3 mt-3 flex flex-col gap-2.5">
         {/* Upload comes first: a good resume fills in most of the fields below. */}
@@ -200,15 +202,17 @@ export default function Profile() {
           ) : resume ? (
             <>
               <span className="truncate">{resume}</span>
-              <span className="whitespace-nowrap text-brand">✓ Uploaded · replace</span>
+              <span className="whitespace-nowrap text-brand">✓ Read · replace</span>
             </>
           ) : (
             <span className="text-brand">Upload resume (PDF) to auto-fill</span>
           )}
         </label>
-        {!notice && !resume && (
+        {!notice && (
           <p className="-mt-1 text-[0.5rem] leading-snug text-slate-400">
-            The resume's text is sent to an AI service (Anthropic) to fill in your details. The file itself isn't uploaded.
+            The resume's text is sent to an AI service (Anthropic) to fill in your details. The file itself isn't uploaded, so
+            people who scan your badge see only its name.{" "}
+            <Link to="/privacy" className="font-bold text-brand">Privacy</Link>
           </p>
         )}
         {notice && (
@@ -247,11 +251,11 @@ export default function Profile() {
           )}
         </Field>
 
-        <Field label="Employers who scan your badge can see">
+        <Field label="Anyone who scans your badge can see">
           <p className="mt-0.5 text-[0.5938rem] text-slate-300">Name, program and skills</p>
           <div className="mt-1.5 flex flex-col gap-1">
             {([
-              ["resume", "Resume"],
+              ["resume", "Resume file name"],
               ["certs", "Certifications"],
               ["linkedin", "LinkedIn"],
             ] as const).map(([key, label]) => (
