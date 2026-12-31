@@ -31,14 +31,14 @@ insert into public.badge_makers (user_id) values ('00000000-0000-0000-0000-00000
 
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
-insert into public.profiles (user_id, role, name) values (auth.uid(), 'employer', 'Rae');
+insert into public.accounts (user_id, role, name) values (auth.uid(), 'employer', 'Rae');
 insert into public.badges values (auth.uid(), 'recr0001', 'secret-of-r-secret-of-r');
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
-insert into public.profiles (user_id, role, name) values (auth.uid(), 'employer', 'Xi');
+insert into public.accounts (user_id, role, name) values (auth.uid(), 'employer', 'Xi');
 insert into public.badges values (auth.uid(), 'xxxx0001', 'secret-of-x-secret-of-x');
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 select pg_temp.fails($q$insert into storage.objects (bucket_id, name) values ('resumes', auth.uid() || '/resume.pdf')$q$, '42501'); -- no profile yet
-insert into public.profiles (user_id, role, name) values (auth.uid(), 'attendee', 'Sam');
+insert into public.accounts (user_id, role, name) values (auth.uid(), 'attendee', 'Sam');
 insert into public.badges values (auth.uid(), 'stud0001', 'secret-of-s-secret-of-s');
 
 -- The student can only write their own file, under its one name.
@@ -71,24 +71,24 @@ select pg_temp.ok((select count(*) = 0 from public.resumes_shared_with_me()), 'a
 -- Turning Resume off, or taking the share back, closes it straight away.
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 select pg_temp.ok((select count(*) = 1 from storage.objects where name like '%/resume.pdf'), 'the recruiter changed nothing');
-update public.profiles set share_resume = false;
+update public.accounts set share_resume = false;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 0 from storage.objects) and (select count(*) = 0 from public.resumes_shared_with_me()), 'Resume off closes it');
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
-update public.profiles set share_resume = true;
+update public.accounts set share_resume = true;
 delete from public.resume_shares;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'taking the share back closes it');
 
 -- "Any recruiter I connect with": opens for a recruiter who is saved on both sides, and nobody else.
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
-update public.profiles set resume_auto_share = true;
+update public.accounts set resume_auto_share = true;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 1 from storage.objects) and (select count(*) = 1 from public.resumes_shared_with_me()), 'a connected recruiter can open it');
 select pg_temp.fails('select * from public.resume_owners_for_me()', '42501');
-update public.profiles set role = 'attendee';
+update public.accounts set role = 'attendee';
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'but only as a recruiter');
-update public.profiles set role = 'employer';
+update public.accounts set role = 'employer';
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 insert into public.connections (user_id, badge_id) values (auth.uid(), 'stud0001');
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'saving a student''s badge by itself opens nothing');
@@ -99,11 +99,11 @@ set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'a no to one recruiter wins');
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 delete from public.resume_shares;
-update public.profiles set share_resume = false;
+update public.accounts set share_resume = false;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'Resume off closes it here too');
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
-update public.profiles set share_resume = true, resume_auto_share = false;
+update public.accounts set share_resume = true, resume_auto_share = false;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select pg_temp.ok((select count(*) = 0 from storage.objects), 'switching back closes it');
 
@@ -145,7 +145,7 @@ select pg_temp.fails($q$insert into storage.objects (bucket_id, name) values ('r
 reset role;
 select pg_temp.ok((select count(*) = 0 from public.recruiter_scans), 'scans gone');
 select pg_temp.ok((select count(*) = 1 from public.sticker_badges), 'sticker gone');
-select pg_temp.ok((select count(*) = 0 from public.profiles where name = 'Sam') and (select count(*) = 0 from public.badges where badge_id = 'stud0001'), 'profile and badge gone');
+select pg_temp.ok((select count(*) = 0 from public.accounts where name = 'Sam') and (select count(*) = 0 from public.badges where badge_id = 'stud0001'), 'profile and badge gone');
 select pg_temp.ok((select count(*) = 3 from auth.users), 'sign-in gone, everyone else''s kept');
 select pg_temp.ok((select count(*) = 2 from public.connections), 'only the recruiter''s own list is left');
 

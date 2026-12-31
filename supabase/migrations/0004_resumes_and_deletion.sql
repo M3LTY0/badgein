@@ -5,7 +5,7 @@
 --
 -- Resumes
 --   - One PDF per account, at resumes/<user id>/resume.pdf in a private bucket. Only its owner can change it.
---   - The student picks who can open it (profiles.resume_auto_share). Off, the default: only recruiters they share it
+--   - The student picks who can open it (accounts.resume_auto_share). Off, the default: only recruiters they share it
 --     with one by one (resume_shares). On: any recruiter account once each has the other in their connections.
 --   - Either way, a "no" for one recruiter (resume_shares.allowed = false) wins, and turning "Resume" off closes it to
 --     everyone. Off is the default because anyone holding a badge link can sign up as a recruiter and connect.
@@ -24,11 +24,11 @@ values ('resumes', 'resumes', false, 5242880, array['application/pdf'])
 on conflict (id) do update
   set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
-alter table public.profiles add column if not exists resume_auto_share boolean not null default false;
+alter table public.accounts add column if not exists resume_auto_share boolean not null default false;
 
 -- One student's answer for one recruiter. No row means the student's general setting applies.
 create table if not exists public.resume_shares (
-  user_id uuid not null references public.profiles (user_id) on delete cascade,
+  user_id uuid not null references public.accounts (user_id) on delete cascade,
   recruiter_badge_id text not null check (recruiter_badge_id ~ '^[A-Za-z0-9_-]{6,64}$'),
   allowed boolean not null,
   created_at timestamptz not null default now(),
@@ -51,16 +51,16 @@ as $$
   select s.user_id
   from public.badges b
   join public.resume_shares s on s.recruiter_badge_id = b.badge_id and s.allowed
-  join public.profiles p on p.user_id = s.user_id and p.share_resume
+  join public.accounts p on p.user_id = s.user_id and p.share_resume
   where b.user_id = auth.uid()
   union
   -- "Any recruiter I connect with": both have each other saved, and the student hasn't said no to this one.
   select p.user_id
   from public.badges b
-  join public.profiles me on me.user_id = b.user_id and me.role = 'employer'
+  join public.accounts me on me.user_id = b.user_id and me.role = 'employer'
   join public.connections mine on mine.user_id = b.user_id
   join public.badges sb on sb.badge_id = mine.badge_id
-  join public.profiles p on p.user_id = sb.user_id and p.share_resume and p.resume_auto_share
+  join public.accounts p on p.user_id = sb.user_id and p.share_resume and p.resume_auto_share
   join public.connections theirs on theirs.user_id = p.user_id and theirs.badge_id = b.badge_id and theirs.kind = 'employer'
   where b.user_id = auth.uid()
     and not exists (
@@ -94,7 +94,7 @@ create policy "resumes: read" on storage.objects for select to authenticated
 drop policy if exists "resumes: add own" on storage.objects;
 create policy "resumes: add own" on storage.objects for insert to authenticated
   with check (bucket_id = 'resumes' and name = (select auth.uid())::text || '/resume.pdf'
-    and exists (select 1 from public.profiles p where p.user_id = (select auth.uid())));
+    and exists (select 1 from public.accounts p where p.user_id = (select auth.uid())));
 drop policy if exists "resumes: replace own" on storage.objects;
 create policy "resumes: replace own" on storage.objects for update to authenticated
   using (bucket_id = 'resumes' and name = (select auth.uid())::text || '/resume.pdf')

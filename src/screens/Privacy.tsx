@@ -10,7 +10,7 @@ import { deleteMyData } from "../lib/deleteMyData";
 /** Who answers privacy questions: a name or job title, and an email. Alberta's PIPA expects one. Fill in before launch. */
 const CONTACT = { who: "", email: "" };
 /** Country the Supabase project is hosted in (Supabase > Project Settings > General > Region). Fill in before launch. */
-const DATABASE_COUNTRY = "";
+const DATABASE_COUNTRY = "the United States (Oregon)";
 const UPDATED = "December 30, 2026";
 
 /** What badgeIn keeps, where, and who sees it. Opens for anyone, signed in or not. */

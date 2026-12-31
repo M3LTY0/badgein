@@ -47,7 +47,7 @@ export async function shareResume(recruiterBadgeId: string, on: boolean): Promis
 export async function setAutoShare(auto: boolean): Promise<void> {
   const id = await userId();
   if (!id) throw new Error("Sign in with LinkedIn first.");
-  const { data, error } = await supabase.from("profiles").update({ resume_auto_share: auto }).eq("user_id", id).select("user_id");
+  const { data, error } = await supabase.from("accounts").update({ resume_auto_share: auto }).eq("user_id", id).select("user_id");
   if (error || !data?.length) throw new Error("Couldn't change this setting. Check your connection, then try again.");
 }
 
@@ -79,7 +79,7 @@ export function useMyResume(): MyResume {
       const [files, shares, me] = await Promise.all([
         supabase.storage.from(BUCKET).list(id),
         supabase.from("resume_shares").select("recruiter_badge_id, allowed"),
-        supabase.from("profiles").select("resume_auto_share").eq("user_id", id).maybeSingle(),
+        supabase.from("accounts").select("resume_auto_share").eq("user_id", id).maybeSingle(),
       ]);
       if (files.error || shares.error || me.error) return { ...EMPTY, state: "error" as const };
       return {

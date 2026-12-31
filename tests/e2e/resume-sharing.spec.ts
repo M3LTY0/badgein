@@ -155,6 +155,6 @@ test("a second device holding a deleted badge starts over with a new one", async
   await tablet.page.goto("/connections");
   await expect(tablet.page.getByText("Only on this device")).toBeVisible({ timeout: 10_000 });
   await tablet.page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(async () => (await db.pg.query("select 1 from public.badges b join public.profiles p using (user_id) where p.role = 'attendee'")).rows.length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(async () => (await db.pg.query("select 1 from public.badges b join public.accounts p using (user_id) where p.role = 'attendee'")).rows.length, { timeout: 15_000 }).toBe(1);
   expect(await id()).not.toBe(old);
 });
