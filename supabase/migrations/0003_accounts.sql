@@ -5,7 +5,9 @@
 -- Run supabase/recruiter-inbox.sql first (it already is on the live project). This file only adds tables: it doesn't
 -- change the sticker tables, the inboxes or anything saved in them.
 --
---   profiles      one row per account: who they are and what their badge says
+-- The live project also has an older public.profiles table, from before this app, which nothing here uses or changes.
+--
+--   accounts      one row per account: who they are and what their badge says
 --   badges        which badge id belongs to which account, with the secret that opens its inbox
 --   connections   everyone an account has met; for a recruiter, their leads, with status and private notes
 --
@@ -13,9 +15,9 @@
 -- signed in or not. To show one person's data to another (say, a resume to a recruiter), add a security definer
 -- function that checks they are connected, rather than a wider policy.
 --
--- Everything hangs off profiles, and profiles hangs off auth.users: deleting either removes all of it.
+-- Everything hangs off accounts, and accounts hangs off auth.users: deleting either removes all of it.
 
-create table if not exists public.profiles (
+create table if not exists public.accounts (
   user_id uuid primary key references auth.users (id) on delete cascade,
   role text not null check (role in ('attendee', 'employer')),
   name text not null check (length(name) between 1 and 200),
@@ -38,7 +40,7 @@ create table if not exists public.profiles (
 );
 
 create table if not exists public.badges (
-  user_id uuid primary key references public.profiles (user_id) on delete cascade,
+  user_id uuid primary key references public.accounts (user_id) on delete cascade,
   -- The id inside the badge QR. Badges made before accounts existed keep theirs.
   badge_id text not null unique check (badge_id ~ '^[A-Za-z0-9_-]{6,64}$'),
   inbox_secret text not null check (length(inbox_secret) between 20 and 200),
@@ -46,7 +48,7 @@ create table if not exists public.badges (
 );
 
 create table if not exists public.connections (
-  user_id uuid not null references public.profiles (user_id) on delete cascade,
+  user_id uuid not null references public.accounts (user_id) on delete cascade,
   -- The other person's badge id. They may not have an account, so it isn't a reference to badges.
   badge_id text not null check (badge_id ~ '^[A-Za-z0-9_-]{1,64}$'),
   -- Their badge as it was when scanned. For an employer's badge, program is the job title and skills is what they're
@@ -68,12 +70,12 @@ create table if not exists public.connections (
   primary key (user_id, badge_id)
 );
 
-alter table public.profiles enable row level security;
+alter table public.accounts enable row level security;
 alter table public.badges enable row level security;
 alter table public.connections enable row level security;
 
-drop policy if exists "own profile" on public.profiles;
-create policy "own profile" on public.profiles for all to authenticated
+drop policy if exists "own account" on public.accounts;
+create policy "own account" on public.accounts for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 drop policy if exists "own badge" on public.badges;
 create policy "own badge" on public.badges for all to authenticated
@@ -82,8 +84,8 @@ drop policy if exists "own connections" on public.connections;
 create policy "own connections" on public.connections for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-revoke all on public.profiles, public.badges, public.connections from anon, authenticated;
-grant select, insert, update on public.profiles to authenticated;
+revoke all on public.accounts, public.badges, public.connections from anon, authenticated;
+grant select, insert, update on public.accounts to authenticated;
 grant select, insert on public.badges to authenticated; -- a badge id is claimed once and never changes
 grant select, insert, update, delete on public.connections to authenticated;
 
@@ -96,8 +98,8 @@ begin
   return new;
 end;
 $$;
-drop trigger if exists profiles_updated_at on public.profiles;
-create trigger profiles_updated_at before update on public.profiles
+drop trigger if exists accounts_updated_at on public.accounts;
+create trigger accounts_updated_at before update on public.accounts
   for each row execute function public.set_updated_at();
 drop trigger if exists connections_updated_at on public.connections;
 create trigger connections_updated_at before update on public.connections

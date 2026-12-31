@@ -26,7 +26,7 @@ select public.register_recruiter_inbox('aaaa1111', 'secret-of-a-secret-of-a');
 
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
-insert into public.profiles (user_id, role, name) values (auth.uid(), 'employer', 'Ana');
+insert into public.accounts (user_id, role, name) values (auth.uid(), 'employer', 'Ana');
 insert into public.badges (user_id, badge_id, inbox_secret) values (auth.uid(), 'aaaa1111', 'secret-of-a-secret-of-a');
 insert into public.connections (user_id, badge_id, name, status, notes) values (auth.uid(), 'cand0001', 'Cam', 'Interested', 'private');
 insert into public.connections (user_id, badge_id, name) values (auth.uid(), 'cand0001', 'Cam B')
@@ -37,8 +37,8 @@ select pg_temp.fails($q$insert into public.connections (user_id, badge_id, name)
 
 -- B can't see, change or claim anything of A's.
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
-insert into public.profiles (user_id, role, name) values (auth.uid(), 'attendee', 'Bo');
-select pg_temp.ok((select count(*) = 1 from public.profiles), 'B only sees their own profile');
+insert into public.accounts (user_id, role, name) values (auth.uid(), 'attendee', 'Bo');
+select pg_temp.ok((select count(*) = 1 from public.accounts), 'B only sees their own account');
 select pg_temp.ok((select count(*) = 0 from public.badges), 'B sees no badges');
 select pg_temp.ok((select count(*) = 0 from public.connections), 'B sees no connections');
 update public.connections set notes = 'hacked';
@@ -53,7 +53,7 @@ select pg_temp.fails($q$insert into public.connections (user_id, badge_id) selec
 -- Signed out: nothing at all.
 set local role anon;
 set local request.jwt.claim.sub = '';
-select pg_temp.fails('select * from public.profiles', '42501');
+select pg_temp.fails('select * from public.accounts', '42501');
 select pg_temp.fails('select * from public.badges', '42501');
 select pg_temp.fails('select * from public.connections', '42501');
 
