@@ -1,8 +1,9 @@
 // An employer's own badge: what attendees scan (or tap, on a sticker) to save the recruiter to My connections.
 // Name and company come from the employer's account; the rest is filled in on the employer badge screen.
-// Saved in this browser only, like everything else.
+// Kept in this browser, and saved to the account of someone signed in with LinkedIn (lib/accountSync.ts).
 import type { Account } from "../AccountContext";
 import { badgeUrlFor, encodeShared, normalizeLinkedin, type SharedProfile } from "./badgeLink";
+import { readItem, writeItem } from "./deviceStore";
 
 export const EMPLOYER_BADGE_KEY = "badgein.employerBadge";
 
@@ -10,7 +11,7 @@ export const EMPLOYER_BADGE_KEY = "badgein.employerBadge";
 export type EmployerBadge = { id: string; title: string; linkedin: string; hiring: string[]; secret: string };
 
 const MAX = 80;
-const newId = () =>
+export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
 export const newSecret = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -19,7 +20,7 @@ export const newSecret = () =>
 
 export function loadEmployerBadge(): EmployerBadge {
   try {
-    const o = JSON.parse(localStorage.getItem(EMPLOYER_BADGE_KEY) ?? "null");
+    const o = JSON.parse(readItem(EMPLOYER_BADGE_KEY) ?? "null");
     if (o && typeof o === "object" && typeof o.id === "string" && o.id) {
       const b: EmployerBadge = {
         id: o.id,
@@ -40,19 +41,11 @@ export function loadEmployerBadge(): EmployerBadge {
 
 /** True once this employer has opened My badge on this device (so attendees could have their QR). */
 export function hasEmployerBadge(): boolean {
-  try {
-    return localStorage.getItem(EMPLOYER_BADGE_KEY) !== null;
-  } catch {
-    return false;
-  }
+  return readItem(EMPLOYER_BADGE_KEY) !== null;
 }
 
 export function saveEmployerBadge(b: EmployerBadge) {
-  try {
-    localStorage.setItem(EMPLOYER_BADGE_KEY, JSON.stringify(b));
-  } catch {
-    /* storage blocked: the badge lasts until the page closes */
-  }
+  writeItem(EMPLOYER_BADGE_KEY, JSON.stringify(b));
 }
 
 export function employerShared(account: Account, b: EmployerBadge): SharedProfile {

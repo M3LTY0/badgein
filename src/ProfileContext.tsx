@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { readItem, useStored, writeItem } from "./lib/deviceStore";
 import { supabase } from "./lib/supabase";
 
 export type ShareSettings = { resume: boolean; certs: boolean; linkedin: boolean };
@@ -16,7 +17,6 @@ export type ProfileData = {
 type Ctx = { profile: ProfileData; update: (patch: Partial<ProfileData>) => void };
 
 export const PROFILE_KEY = "badgein.profile";
-const STORAGE_KEY = PROFILE_KEY;
 
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -36,9 +36,8 @@ const defaults: ProfileData = {
   share: { resume: true, certs: true, linkedin: true },
 };
 
-function load(): ProfileData {
+function parse(raw: string | null): ProfileData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<ProfileData>;
       return { ...defaults, ...saved, share: { ...defaults.share, ...saved.share } };
@@ -49,19 +48,18 @@ function load(): ProfileData {
   return defaults;
 }
 
+export const loadProfile = () => parse(readItem(PROFILE_KEY));
+export const updateProfile = (patch: Partial<ProfileData>) => writeItem(PROFILE_KEY, JSON.stringify({ ...loadProfile(), ...patch }));
+
 const ProfileCtx = createContext<Ctx | null>(null);
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  // TODO(logic): persist to an API instead of (just) localStorage.
-  const [profile, setProfile] = useState<ProfileData>(load);
+  const raw = useStored(PROFILE_KEY);
+  const profile = useMemo(() => parse(raw), [raw]);
+  // Keep a new profile's badge id from the start.
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    } catch {
-      /* ignore */
-    }
-  }, [profile]);
-  const update = (patch: Partial<ProfileData>) => setProfile((p) => ({ ...p, ...patch }));
+    if (readItem(PROFILE_KEY) === null) updateProfile({});
+  }, []);
 
   // Signed in with LinkedIn: take the profile picture from that session. Done on every load because LinkedIn's
   // picture links expire after a while, and the session hands out a fresh one.
@@ -74,7 +72,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         const raw = (meta?.picture ?? meta?.avatar_url) as unknown;
         if (cancelled || typeof raw !== "string") return;
         try {
-          if (new URL(raw).protocol === "https:") setProfile((p) => (p.photo === raw ? p : { ...p, photo: raw }));
+          if (new URL(raw).protocol === "https:" && loadProfile().photo !== raw) updateProfile({ photo: raw });
         } catch {
           /* not a URL: ignore */
         }
@@ -87,7 +85,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <ProfileCtx.Provider value={{ profile, update }}>{children}</ProfileCtx.Provider>;
+  return <ProfileCtx.Provider value={{ profile, update: updateProfile }}>{children}</ProfileCtx.Provider>;
 }
 
 export function useProfile() {

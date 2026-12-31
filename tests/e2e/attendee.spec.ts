@@ -65,6 +65,8 @@ test("continue with LinkedIn creates an account with that name", async ({ db, ne
   maya.supabase.linkedInUser = { id: await db.addUser(), name: "Maya Okafor" };
   await maya.page.goto("/");
   await maya.page.getByRole("button", { name: "Continue with LinkedIn" }).click();
+  await expect(maya.page.getByLabel("Your name")).toHaveValue("Maya Okafor");
+  await maya.page.getByRole("button", { name: "Create account" }).click();
   await expect(maya.page).toHaveURL("/profile");
   await expect(maya.page.getByLabel("Name", { exact: true })).toHaveValue("Maya Okafor");
 });

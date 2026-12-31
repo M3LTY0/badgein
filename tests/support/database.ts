@@ -92,6 +92,43 @@ export class Database {
     return this.as(userId, async (tx) => (await tx.query<{ out: unknown }>(sql, Object.values(args))).rows[0].out);
   }
 
+  /** The parts of Supabase's table API that the app uses. `query` is the address's query string. */
+  async table(userId: string | null, method: string, table: string, query: URLSearchParams, body?: unknown): Promise<unknown> {
+    const values: unknown[] = [];
+    const bind = (v: unknown) => `$${values.push(v)}`;
+    const columns = (list: string) => list.split(",").map((c) => name(c.trim().replace(/^"|"$/g, ""))).join(", ");
+    const target = `public.${name(table)}`;
+    const where = () => {
+      const tests = [...query].flatMap(([column, test]) => {
+        if (["select", "order", "offset", "limit", "columns", "on_conflict"].includes(column)) return [];
+        if (test.startsWith("eq.")) return [`${name(column)}::text = ${bind(test.slice(3))}`];
+        const many = test.match(/^in\.\((.*)\)$/);
+        if (many) return [`${name(column)}::text = any(${bind(many[1].split(",").map((v) => v.replace(/^"|"$/g, "")))}::text[])`];
+        throw new Error(`filter not faked: ${column}=${test}`);
+      });
+      return tests.length ? `where ${tests.join(" and ")}` : "";
+    };
+    const returning = query.get("select") ? `returning ${columns(query.get("select")!)}` : "";
+    const rows = `json_populate_recordset(null::${target}, ${method === "GET" || method === "DELETE" ? "null" : `${bind(JSON.stringify([body].flat()))}::json`})`;
+
+    let sql: string;
+    if (method === "GET") {
+      const order = query.get("order")?.split(".")[0];
+      sql = `select ${columns(query.get("select")!)} from ${target} ${where()} ${order ? `order by ${name(order)}` : ""}
+        limit ${Math.min(Number(query.get("limit") ?? 1000), 1000)} offset ${Number(query.get("offset") ?? 0)}`;
+    } else if (method === "POST") {
+      const keys = query.get("columns") ? columns(query.get("columns")!) : Object.keys([body].flat()[0] as object).map(name).join(", ");
+      const conflict = query.get("on_conflict");
+      const set = keys.split(", ").map((k) => `${k} = excluded.${k}`).join(", ");
+      sql = `insert into ${target} (${keys}) select ${keys} from ${rows} ${conflict ? `on conflict (${columns(conflict)}) do update set ${set}` : ""} ${returning}`;
+    } else if (method === "PATCH") {
+      const keys = Object.keys(body as object).map(name);
+      sql = `update ${target} set ${keys.map((k) => `${k} = new.${k}`).join(", ")} from ${rows} new ${where().replace(/"user_id"/g, `${target}."user_id"`)} ${returning.replace(/"user_id"/g, `${target}."user_id"`)}`;
+    } else if (method === "DELETE") sql = `delete from ${target} ${where()} ${returning}`;
+    else throw new Error(`not faked: ${method}`);
+    return this.as(userId, async (tx) => (await tx.query(sql, values)).rows);
+  }
+
   /** Someone who has signed in with LinkedIn at least once. */
   async addUser({ maker = false } = {}): Promise<string> {
     const id = randomUUID();

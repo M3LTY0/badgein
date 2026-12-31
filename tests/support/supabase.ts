@@ -65,6 +65,16 @@ export class FakeSupabase {
         return route.fulfill({ status: HTTP_STATUS[code] ?? 400, json: { code, message, details: null, hint: null }, headers });
       }
     }
+    if (url.pathname.startsWith("/rest/v1/")) {
+      try {
+        const body = ["POST", "PATCH"].includes(request.method()) ? request.postDataJSON() : undefined;
+        const rows = await this.db.table(user?.id ?? null, request.method(), url.pathname.slice("/rest/v1/".length), url.searchParams, body);
+        return await route.fulfill({ json: rows, headers });
+      } catch (err) {
+        const { code = "XX000", message } = err as { code?: string; message: string };
+        return route.fulfill({ status: HTTP_STATUS[code] ?? 400, json: { code, message, details: null, hint: null }, headers });
+      }
+    }
     // LinkedIn's sign-in page: agrees straight away and goes back to the app signed in.
     if (url.pathname === "/auth/v1/authorize" && this.linkedInUser) {
       const back = new URL(url.searchParams.get("redirect_to")!);
