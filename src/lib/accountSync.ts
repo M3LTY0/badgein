@@ -222,7 +222,7 @@ const PAGE = 1000; // Supabase returns at most this many rows at a time
 
 async function fetchAccount(userId: string) {
   const [profile, badge] = await Promise.all([
-    supabase.from("profiles").select(PROFILE_FIELDS.join(",")).eq("user_id", userId).maybeSingle(),
+    supabase.from("accounts").select(PROFILE_FIELDS.join(",")).eq("user_id", userId).maybeSingle(),
     supabase.from("badges").select("badge_id,inbox_secret").eq("user_id", userId).maybeSingle(),
   ]);
   if (profile.error || badge.error) throw profile.error ?? badge.error;
@@ -316,13 +316,13 @@ async function push(userId: string) {
   if (!row) return;
 
   if (!state.profile) {
-    const { error } = await supabase.from("profiles").insert({ user_id: userId, ...row });
+    const { error } = await supabase.from("accounts").insert({ user_id: userId, ...row });
     if (error) throw error;
   } else {
     const seen = state.profile;
     const keys = PROFILE_FIELDS.filter((k) => !same(row[k], seen[k]));
     if (keys.length) {
-      const { data, error } = await supabase.from("profiles").update(pick(row, keys)).eq("user_id", userId).select("user_id");
+      const { data, error } = await supabase.from("accounts").update(pick(row, keys)).eq("user_id", userId).select("user_id");
       if (error) throw error;
       if (!data.length) throw new AccountGone();
     }

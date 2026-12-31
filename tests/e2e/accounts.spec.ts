@@ -89,7 +89,7 @@ test("an attendee's profile saves as they type, and a removed connection stays r
   await maya.page.getByLabel("Program", { exact: true }).fill("Data Analytics");
   await maya.page.getByRole("checkbox", { name: "Resume" }).uncheck();
   await isSaved(maya);
-  expect(await saved(db, "select role, name, program, share_resume from public.profiles where user_id = $1", user.id)).toEqual([
+  expect(await saved(db, "select role, name, program, share_resume from public.accounts where user_id = $1", user.id)).toEqual([
     { role: "attendee", name: "Maya Okafor", program: "Data Analytics", share_resume: false },
   ]);
   await maya.page.goto(link);
@@ -135,5 +135,5 @@ test("an account deleted elsewhere isn't uploaded again", async ({ db, newPerson
   await notes(rosa).fill("One more thing");
   await expect(rosa.page.getByText("Only on this device")).toBeVisible({ timeout: 10_000 });
   await expect(notes(rosa)).toHaveValue("One more thing");
-  expect(await saved(db, "select 1 from public.profiles where user_id = $1", user.id)).toEqual([]);
+  expect(await saved(db, "select 1 from public.accounts where user_id = $1", user.id)).toEqual([]);
 });
